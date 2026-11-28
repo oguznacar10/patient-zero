@@ -17,7 +17,7 @@ init();
 async function init() {
   $('#hdrLogo').innerHTML = logo(28);
   STATUS = await api('/api/status');
-  $('#status').innerHTML = `${STATUS.face === 'anam' ? 'Live face: <b>Anam</b> · ' : ''}Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
+  $('#status').innerHTML = `${STATUS.face === 'anam' && STATUS.voice ? 'Live face: <b>Anam</b> · ' : ''}Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
   route();
 }
 function route() {

@@ -70,7 +70,7 @@ class ProfileIn(BaseModel):
 @app.get("/api/status")
 def status():
     roles = {r: llm.provider(r) for r in llm.ROLE_PREFERENCE}
-    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")) or face.engine() == "anam", "voice_engine": VOICE_ENGINE, "face": face.engine(), "realtime_model": REALTIME_MODEL,
+    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "voice_engine": VOICE_ENGINE, "face": face.engine(), "realtime_model": REALTIME_MODEL,
             "bedrock_model": llm.BEDROCK_MODEL if "bedrock" in roles.values() else None}
 
 

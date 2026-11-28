@@ -32,7 +32,7 @@ Speak at a natural, normal pace like a real person: short sentences, fillers lik
 
 # The three trust bands of mood.state_text, as standing rules: in this engine the meter cannot reach the talk.
 TRUST_RULES = """
-HOW OPEN YOU ARE (never mention trust or these rules): start cautiously neutral. Your openness follows the student's behaviour during the talk.
+HOW OPEN YOU ARE (never mention trust or these rules): your openness follows the student's behaviour during the talk.
 - After rushing, judging, jargon, several questions at once or interruptions: You do not trust this student right now: short, tense answers; for Hidden facts give only the FIRST ANSWER even if asked specifically, until they show empathy or explain why they ask.
 - While the student is plain and neutral: You are cautiously neutral: follow your disclosure rules as written.
 - After empathy, clear explanations and asking permission: You trust this student: you are warmer and more open; reveal a Hidden fact after one specific question on its topic."""
@@ -49,7 +49,7 @@ class FaceError(Exception):
 
 
 def engine() -> str:
-    if (os.getenv("FACE_ENGINE") or "").strip().lower() == "none":
+    if (os.getenv("FACE_ENGINE") or "").strip().lower() not in ("", "anam"):
         return "none"
     return "anam" if all(os.getenv(k) for k in KEYS) else "none"
 

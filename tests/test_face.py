@@ -60,6 +60,10 @@ def test_engine_resolution(env):
     assert face.engine() == "anam"
     env.setenv("FACE_ENGINE", "none")
     assert face.engine() == "none"
+    env.setenv("FACE_ENGINE", "off")
+    assert face.engine() == "none"
+    env.setenv("FACE_ENGINE", "anam")
+    assert face.engine() == "anam"
 
 
 def test_overrides_prompt_voice_and_first_message():

@@ -57,7 +57,9 @@ async function startFace(sid) {
     await client.streamToVideoElement('faceVideo', mic);
   } catch (err) {
     console.warn('anam:', err && err.message);
-    if (V === v) await stopVoice();
+    // V !== v: a close event already ran the fallback, or the room was left; starting the voice engine here would open a second talk.
+    if (V !== v) return true;
+    await stopVoice();
     engineLine(`Face did not connect, ${voiceName()}`);
     return !here();
   }
@@ -102,17 +104,21 @@ function faceText(m) {
 // The SDK sends the whole history at each end of speech; the log is rebuilt from it, typed lines kept in place.
 function faceHistory(v, msgs) {
   const f = v.face; if (V !== v || f.ended) return;
-  const now = Date.now() / 1000;
-  const rows = msgs.filter(m => (m.content || '').trim()).map(m => {
+  const now = Date.now() / 1000, last = new Map();
+  // The SDK pushes each user chunk as its own entry, so one id can repeat: one row per id, latest content.
+  msgs.forEach(m => last.set(m.id, m));
+  const uniq = [...last.values()].filter(m => (m.content || '').trim());
+  const rows = uniq.map(m => {
     const e = v.items[m.id] || (v.items[m.id] = {role: m.role === 'persona' ? 'patient' : 'user', ts: now});
     e.text = faceText(m); if (f.lat[m.id]) e.latency_ms = f.lat[m.id];
     return e;
   });
-  msgs.forEach(m => {
+  if (uniq.some(m => m.role === 'persona')) { f.gotText = true; clearTimeout(f.timer); }
+  uniq.forEach(m => {
     if (m.role === 'persona' || f.users.has(m.id)) return;
     f.users.add(m.id);
-    const text = (m.content || '').trim(), i = f.typed.findIndex(t => t.text === text);
-    if (i >= 0) f.typed.splice(i, 1); else if (text) reportMood(v.sid, text);
+    const text = m.content.trim(), i = f.typed.findIndex(t => t.text === text);
+    if (i >= 0) f.typed.splice(i, 1); else reportMood(v.sid, text);
   });
   f.rows = rows.length;
   let k = 0; const out = rows.slice();
