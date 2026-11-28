@@ -84,6 +84,43 @@ def _openai(prov: str = "openai"):
     return _clients[prov]
 
 
+_KEY_STATUS = {401, 402, 403, 429}
+_or_active = {"fallback": False}
+
+
+def _is_key_error(e: Exception) -> bool:
+    if getattr(e, "status_code", None) in _KEY_STATUS:
+        return True
+    return isinstance(e, (ConnectionError, TimeoutError)) or any(c.__name__ == "APIConnectionError" for c in type(e).__mro__)
+
+
+def _or_client(fallback: bool):
+    name = "openrouter_fallback" if fallback else "openrouter"
+    if name not in _clients:
+        from openai import OpenAI
+        key = os.environ["OPENROUTER_API_KEY_FALLBACK" if fallback else "OPENROUTER_API_KEY"]
+        _clients[name] = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key)
+    return _clients[name]
+
+
+def _create(prov: str, **kw):
+    """Chat completion call; on OpenRouter a key-related failure retries once with OPENROUTER_API_KEY_FALLBACK, and the switch is sticky."""
+    if prov != "openrouter":
+        return _openai(prov).chat.completions.create(**kw)
+    if not os.getenv("OPENROUTER_API_KEY_FALLBACK"):
+        return _openai(prov).chat.completions.create(**kw)
+    first = _or_active["fallback"]
+    try:
+        return _or_client(first).chat.completions.create(**kw)
+    except Exception as e:
+        if not _is_key_error(e):
+            raise
+    r = _or_client(not first).chat.completions.create(**kw)
+    _or_active["fallback"] = not first
+    print(f"[llm] OpenRouter key switched to the {'backup' if not first else 'primary'} key after a key error", flush=True)
+    return r
+
+
 def _model(prov: str) -> str:
     return OPENROUTER_MODEL if prov == "openrouter" else OPENAI_MODEL
 
@@ -101,8 +138,8 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "chat")
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov in ("openai", "openrouter"):
-        r = _openai(prov).chat.completions.create(
-            model=model or _model(prov), temperature=temperature,
+        r = _create(
+            prov, model=model or _model(prov), temperature=temperature,
             **({"max_tokens": max_tokens} if prov == "openrouter" else {"max_completion_tokens": max_tokens}),
             messages=[{"role": "system", "content": system}] + messages,
         )
@@ -157,7 +194,7 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
                     for n, t in tools.items()]
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(max_steps):
-            r = _openai(prov).chat.completions.create(model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
+            r = _create(prov, model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
             if r.usage:
                 _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
             m = r.choices[0].message

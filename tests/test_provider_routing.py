@@ -2,7 +2,7 @@ import pytest
 
 from backend import llm, mood, store
 
-ENV = ["LLM_PROVIDER", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_PROFILE", "MOOD_MODEL"] + [
+ENV = ["LLM_PROVIDER", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_API_KEY_FALLBACK", "AWS_ACCESS_KEY_ID", "AWS_PROFILE", "MOOD_MODEL"] + [
     f"LLM_PROVIDER_{r.upper()}" for r in ("patient", "feedback", "agent", "casegen", "mood")]
 
 
@@ -14,6 +14,7 @@ def clean(monkeypatch):
     monkeypatch.setattr(store, "kv_set", lambda *a, **k: None)
     monkeypatch.setattr(store, "kv_get", lambda *a, **k: None)
     llm._clients.clear()
+    llm._or_active["fallback"] = False
 
 
 class FakeClient:
@@ -91,3 +92,71 @@ def test_chat_json_openrouter():
     fake = FakeClient('```json\n{"a": 1}\n```')
     llm._clients["openrouter"] = fake
     assert llm.chat_json("sys", [{"role": "user", "content": "hi"}], prov="openrouter") == {"a": 1}
+
+
+class KeyErr(Exception):
+    def __init__(self, status):
+        super().__init__(f"status {status}")
+        self.status_code = status
+
+
+class FailingClient(FakeClient):
+    def __init__(self, status):
+        super().__init__()
+        self.status = status
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        raise KeyErr(self.status)
+
+
+def _setup(monkeypatch, status, backup=True):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    if backup:
+        monkeypatch.setenv("OPENROUTER_API_KEY_FALLBACK", "y")
+    bad, good = FailingClient(status), FakeClient("hi")
+    llm._clients["openrouter"] = bad
+    llm._clients["openrouter_fallback"] = good
+    return bad, good
+
+
+@pytest.mark.parametrize("status", [401, 402, 403, 429])
+def test_backup_key_switch_and_sticky(monkeypatch, status):
+    bad, good = _setup(monkeypatch, status)
+    assert llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter") == "hi"
+    assert len(bad.calls) == 1 and len(good.calls) == 1
+    assert llm.chat("s", [{"role": "user", "content": "b"}], prov="openrouter") == "hi"
+    assert len(bad.calls) == 1 and len(good.calls) == 2
+
+
+def test_backup_key_on_connection_error(monkeypatch):
+    bad, good = _setup(monkeypatch, 401)
+    bad.create = lambda **kw: (_ for _ in ()).throw(ConnectionError("down"))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter") == "hi"
+
+
+def test_backup_key_applies_to_chat_json(monkeypatch):
+    _, good = _setup(monkeypatch, 429)
+    good.text = '{"a": 1}'
+    assert llm.chat_json("s", [{"role": "user", "content": "a"}], prov="openrouter") == {"a": 1}
+
+
+def test_switch_log_has_no_key(monkeypatch, capsys):
+    _setup(monkeypatch, 401)
+    llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
+    out = capsys.readouterr().out
+    assert "key switched" in out and "OPENROUTER_API_KEY" not in out
+
+
+def test_no_backup_key_raises(monkeypatch):
+    bad, good = _setup(monkeypatch, 401, backup=False)
+    with pytest.raises(KeyErr):
+        llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
+    assert good.calls == []
+
+
+def test_bad_request_no_switch(monkeypatch):
+    bad, good = _setup(monkeypatch, 400)
+    with pytest.raises(KeyErr):
+        llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
+    assert good.calls == []
