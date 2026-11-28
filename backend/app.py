@@ -1,5 +1,6 @@
 """Patient Zero API: virtual patient (voice + text), feedback coach, autonomous training agent, case creator."""
 import datetime as dt
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, casegen, feedback, llm, store
+from . import mood, agent, casegen, feedback, llm, store
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -98,7 +99,9 @@ def new_session(b: NewSession):
         raise HTTPException(404, "case not found")
     if b.difficulty not in LEVELS:
         raise HTTPException(400, f"difficulty must be one of {LEVELS}")
-    return {"session_id": store.new_session(b.student, b.case_id, b.mode, b.difficulty)}
+    sid = store.new_session(b.student, b.case_id, b.mode, b.difficulty)
+    mood.init(sid, b.difficulty)
+    return {"session_id": sid}
 
 
 def _session(sid: str) -> dict:
@@ -138,14 +141,33 @@ def chat(sid: str, b: ChatIn):
     msgs = [{"role": "assistant" if t["role"] == "patient" else "user", "content": t["text"]} for t in tr]
     if msgs[0]["role"] == "assistant":
         msgs.insert(0, {"role": "user", "content": "(The student enters the room.)"})
+    last_patient = next((t["text"] for t in reversed(tr[:-1]) if t["role"] == "patient"), "")
+    pool = ThreadPoolExecutor(1)
+    mood_job = pool.submit(mood.update, sid, c, b.message, last_patient)
+    sys = instructions(c, "text", s.get("difficulty") or "medium") + "\n" + mood.state_text(mood.get(sid))
     t0 = time.time()
     try:
-        reply = llm.chat(instructions(c, "text", s.get("difficulty") or "medium"), msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
+        reply = llm.chat(sys, msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
     except Exception as e:
         raise HTTPException(502, f"LLM error: {e}")
     tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})
     store.update_session(sid, transcript=tr)
-    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"]}
+    m = mood_job.result()
+    pool.shutdown(wait=False)
+    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"], "mood": {k: m[k] for k in ("trust", "emotion", "delta", "reason")}}
+
+
+class MoodIn(BaseModel):
+    text: str
+    last_patient: str = ""
+
+
+@app.post("/api/session/{sid}/mood")
+def mood_update(sid: str, b: MoodIn):
+    """Voice mode: the browser reports each transcribed student turn and injects state_text into the realtime session."""
+    s = _session(sid)
+    m = mood.update(sid, get_case(s["case_id"]), b.text, b.last_patient)
+    return {k: m[k] for k in ("trust", "emotion", "delta", "reason", "state_text")}
 
 
 @app.post("/api/session/{sid}/opening")
@@ -171,6 +193,7 @@ def end_session(sid: str):
     fb = feedback.grade(c, s["transcript"])
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
     fb["difficulty"] = s.get("difficulty") or "medium"
+    fb["trust"] = mood.get(sid)["history"]
     fb["latency"] = {"turns": len(lat), "median_ms": sorted(lat)[len(lat) // 2] if lat else None, "max_ms": max(lat) if lat else None}
     store.update_session(sid, ended=time.time(), feedback=fb)
     plan = store.kv_get(f"plan:{s['student']}", [])
@@ -187,7 +210,8 @@ def end_session(sid: str):
 
 @app.get("/api/session/{sid}")
 def get_session(sid: str):
-    return _session(sid)
+    m = mood.get(sid)
+    return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"]}}
 
 
 @app.get("/api/students/{student}/dashboard")

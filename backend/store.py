@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "patient_zero.db"
-_lock = threading.Lock()
+_lock = threading.RLock()
 
 
 def _conn():
@@ -39,13 +39,14 @@ def new_session(student: str, case_id: str, mode: str, difficulty: str = "medium
 
 
 def get_session(sid: str) -> dict | None:
-    r = _db.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
-    if not r:
-        return None
-    d = dict(r)
-    d["transcript"] = json.loads(d["transcript"] or "[]")
-    d["feedback"] = json.loads(d["feedback"]) if d["feedback"] else None
-    return d
+    with _lock:
+        r = _db.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["transcript"] = json.loads(d["transcript"] or "[]")
+        d["feedback"] = json.loads(d["feedback"]) if d["feedback"] else None
+        return d
 
 
 def update_session(sid: str, **fields):
@@ -59,13 +60,15 @@ def update_session(sid: str, **fields):
 
 
 def list_sessions(student: str, limit: int = 50) -> list[dict]:
-    rows = _db.execute("SELECT id FROM sessions WHERE student=? ORDER BY started DESC LIMIT ?", (student, limit)).fetchall()
-    return [get_session(r["id"]) for r in rows]
+    with _lock:
+        rows = _db.execute("SELECT id FROM sessions WHERE student=? ORDER BY started DESC LIMIT ?", (student, limit)).fetchall()
+        return [get_session(r["id"]) for r in rows]
 
 
 def kv_get(key: str, default=None):
-    r = _db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
-    return json.loads(r["value"]) if r else default
+    with _lock:
+        r = _db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+        return json.loads(r["value"]) if r else default
 
 
 def kv_set(key: str, value):
@@ -81,5 +84,6 @@ def add_event(student: str, kind: str, payload: dict):
 
 
 def list_events(student: str, limit: int = 50) -> list[dict]:
-    rows = _db.execute("SELECT * FROM events WHERE student=? ORDER BY id DESC LIMIT ?", (student, limit)).fetchall()
-    return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]
+    with _lock:
+        rows = _db.execute("SELECT * FROM events WHERE student=? ORDER BY id DESC LIMIT ?", (student, limit)).fetchall()
+        return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]

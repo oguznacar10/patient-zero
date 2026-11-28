@@ -147,10 +147,17 @@ async function viewRoom(sid) {
   $('#view').innerHTML = `
     <div class="grid md:grid-cols-3 gap-5">
       ${card(`<div class="flex flex-col items-center text-center">
-        <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 flex items-center justify-center text-6xl transition">${c.avatar || '🧑'}</div>
+        <div class="relative">
+          <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 border-8 flex items-center justify-center text-6xl transition-all duration-700">${c.avatar || '🧑'}</div>
+          <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition" title="how the patient feels"></div>
+          <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500"></div>
+        </div>
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
         <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
         <div class="text-sm mt-2">${esc(c.setting)}</div>
+        <div class="w-full mt-4 text-left"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
+          <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div id="trustBar" class="h-2.5 rounded-full transition-all duration-700" style="width:0"></div></div>
+          <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div></div>
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
         ${mode === 'voice' ? `<button id="muteBtn" class="mt-3 border rounded-lg px-3 py-1 text-sm" onclick="toggleMute()">Mute mic</button>` : ''}
@@ -160,17 +167,18 @@ async function viewRoom(sid) {
         <div id="log" class="h-[28rem] overflow-auto space-y-2 pr-1"></div>
         <form id="chatForm" class="flex gap-2 mt-3"><input id="msg" autocomplete="off" class="flex-1 border rounded-lg px-3 py-2" placeholder="${mode === 'voice' ? 'Just talk – or type here as fallback' : 'Ask the patient…'}"><button class="bg-sky-600 text-white rounded-lg px-4">Send</button></form>`, 'md:col-span-2')}
     </div>`;
+  const s0 = await api(`/api/session/${sid}`); setMood(s0.mood);
   $('#chatForm').onsubmit = async e => {
     e.preventDefault();
     const m = $('#msg').value.trim(); if (!m) return; $('#msg').value = '';
     if (V && V.dc && V.dc.readyState === 'open') {
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'user', content: [{type: 'input_text', text: m}]}}));
       V.dc.send(JSON.stringify({type: 'response.create'}));
-      T.push({role: 'user', text: m, ts: Date.now() / 1000}); V.tStop = performance.now(); renderLog(); return;
+      T.push({role: 'user', text: m, ts: Date.now() / 1000}); V.tStop = performance.now(); renderLog(); reportMood(sid, m); return;
     }
     T.push({role: 'user', text: m}); renderLog(); setAvatar('thinking');
     try { const r = await api(`/api/session/${sid}/chat`, {method: 'POST', body: JSON.stringify({message: m})});
-      T.push({role: 'patient', text: r.reply}); $('#lat').textContent = `response ${r.latency_ms} ms`; }
+      T.push({role: 'patient', text: r.reply}); $('#lat').textContent = `response ${r.latency_ms} ms`; if (r.mood) setMood(r.mood); }
     catch (err) { T.push({role: 'system', text: err.message}); }
     setAvatar('idle'); renderLog();
   };
@@ -180,6 +188,32 @@ async function viewRoom(sid) {
     const r = await api(`/api/session/${sid}/opening`, {method: 'POST'});
     T.push({role: 'patient', text: r.reply}); renderLog();
   }
+}
+const EMO = {calm: ['😌', 'calm'], anxious: ['😟', 'anxious'], scared: ['😨', 'scared'], annoyed: ['😠', 'annoyed'], sad: ['😢', 'sad'],
+  embarrassed: ['😳', 'embarrassed'], relieved: ['😊', 'relieved'], guarded: ['🤐', 'guarded']};
+const trustColor = t => t < 35 ? '#f43f5e' : t < 65 ? '#f59e0b' : '#10b981';
+function setMood(m) {
+  if (!m || !$('#trustBar')) return;
+  const col = trustColor(m.trust);
+  $('#trustBar').style.width = m.trust + '%'; $('#trustBar').style.background = col; $('#trustVal').textContent = m.trust + '/100';
+  $('#avatar').style.borderColor = col;
+  $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
+  const [icon, label] = EMO[m.emotion] || ['🙂', m.emotion]; $('#emo').textContent = icon;
+  $('#emoLabel').textContent = `feels ${label}` + (m.trust < 35 ? ' · holding back' : m.trust >= 65 ? ' · opening up' : '');
+  if (m.delta) {
+    const t = $('#toast'); t.textContent = `${m.delta > 0 ? '+' : ''}${m.delta} ${m.reason || ''}`;
+    t.className = t.className.replace(/bg-\S+ text-\S+/g, '') + (m.delta > 0 ? ' bg-emerald-500 text-white' : ' bg-rose-500 text-white');
+    t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 2500);
+  }
+}
+async function reportMood(sid, text) {
+  const last = [...T].reverse().find(t => t.role === 'patient' && t.text);
+  try {
+    const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : ''})});
+    setMood(m);
+    if (V && V.dc && V.dc.readyState === 'open')
+      V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: m.state_text}]}}));
+  } catch (e) {}
 }
 function renderLog() {
   const log = $('#log'); if (!log) return;
@@ -222,7 +256,8 @@ function onRealtime(ev) {
     case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
     case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
     case 'conversation.item.input_audio_transcription.completed': {
-      const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog(); break; }
+      const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog();
+      if (e.text) reportMood(V.sid, e.text); break; }
     case 'output_audio_buffer.started': case 'response.output_audio.delta': {
       if (V.tStop) { const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
         const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`; }
@@ -269,6 +304,7 @@ async function viewFeedback(sid) {
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach agent is already planning your next sessions. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
       ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${names[k]}</span><span>${v}/5</span></div>${bar(v)}<div class="text-xs text-slate-500 mt-0.5">${esc((f.skill_comments || {})[k] || '')}</div></div>`).join('')}`, 'md:col-span-2')}
     </div>
+    ${trustCard(f)}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
       ${card(`<div class="font-semibold mb-2">What the patient was hiding</div>${facts}`)}
       <div class="space-y-5">
@@ -279,6 +315,21 @@ async function viewFeedback(sid) {
           <details class="mt-3 text-sm"><summary class="cursor-pointer text-sky-600">Reveal examiner diagnosis</summary><p class="mt-1">${esc(f.diagnosis)}</p></details>`)}
       </div>
     </div>`;
+}
+
+function trustCard(f) {
+  const h = f.trust || []; if (!h.length) return '';
+  const start = h[0].trust - h[0].delta, pts = [start, ...h.map(x => x.trust)];
+  const W = 600, H = 120, x = i => 10 + i * (W - 20) / Math.max(1, pts.length - 1), y = v => H - 10 - v * (H - 20) / 100;
+  const line = pts.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  const moments = [...h].filter(m => m.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 5).map(m =>
+    `<div class="flex gap-2 text-sm py-1"><span class="font-semibold w-10 shrink-0 ${m.delta > 0 ? 'text-emerald-600' : 'text-rose-600'}">${m.delta > 0 ? '+' : ''}${m.delta}</span>
+     <div><span class="text-slate-500">“${esc(m.said)}”</span> → ${esc(m.reason)} ${(EMO[m.emotion] || [''])[0]}</div></div>`).join('');
+  return `<div class="mt-5">${card(`<div class="flex items-center mb-2"><div class="font-semibold">How the patient's trust developed</div>
+      <span class="ml-auto text-sm text-slate-500">${start} → <b style="color:${trustColor(pts.at(-1))}">${pts.at(-1)}</b></span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-28"><rect x="0" y="${y(100)}" width="${W}" height="${y(65) - y(100)}" fill="#10b98115"/><rect x="0" y="${y(35)}" width="${W}" height="${y(0) - y(35)}" fill="#f43f5e15"/>
+      <polyline points="${line}" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round"/>${pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${trustColor(v)}"/>`).join('')}</svg>
+    <div class="text-xs text-slate-500 mb-2">Green zone: the patient opens up. Red zone: the patient holds back hidden facts.</div>${moments}`)}</div>`;
 }
 
 /* ---------------- Case creator ---------------- */

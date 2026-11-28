@@ -79,7 +79,8 @@ def _model(prov: str) -> str:
     return OPENROUTER_MODEL if prov == "openrouter" else OPENAI_MODEL
 
 
-def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: float = 0.7, prov: str | None = None) -> str:
+def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: float = 0.7, prov: str | None = None,
+         model: str | None = None) -> str:
     """messages: [{"role": "user"|"assistant", "content": str}]"""
     prov = prov or provider()
     if prov == "bedrock":
@@ -92,18 +93,18 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov in ("openai", "openrouter"):
         r = _openai(prov).chat.completions.create(
-            model=_model(prov), max_completion_tokens=max_tokens, temperature=temperature,
+            model=model or _model(prov), max_completion_tokens=max_tokens, temperature=temperature,
             messages=[{"role": "system", "content": system}] + messages,
         )
         if r.usage:
-            _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
+            _log_usage(prov, model or _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
         return r.choices[0].message.content or ""
     return _mock(system, messages)
 
 
-def chat_json(system: str, messages: list[dict], max_tokens: int = 2000, prov: str | None = None) -> dict:
+def chat_json(system: str, messages: list[dict], max_tokens: int = 2000, prov: str | None = None, model: str | None = None) -> dict:
     text = chat(system + "\n\nRespond with a single JSON object only, no prose, no markdown fences.",
-                messages, max_tokens=max_tokens, temperature=0.0, prov=prov)
+                messages, max_tokens=max_tokens, temperature=0.0, prov=prov, model=model)
     return parse_json(text)
 
 

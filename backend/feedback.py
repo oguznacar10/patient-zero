@@ -5,7 +5,7 @@ SKILLS = ["open_questions", "empathy", "structure", "lay_language", "summarising
 
 SYSTEM = """You are an experienced clinical communication examiner (OSCE) grading a medical student's history-taking interview with a simulated patient.
 You get the patient's hidden case record (ground truth facts with ids) and the transcript.
-Be strict and evidence-based: a fact counts as ELICITED only if the student asked about that topic and the patient revealed it in the transcript. Quote the student's question.
+Be strict and evidence-based: a fact counts as ELICITED only if the student asked about that topic and the patient revealed it in the transcript. Quote the student's question. If the patient only gave a vague, downplayed or false answer (e.g. 'just a glass on special occasions' when the record says a bottle a day), the fact is NOT elicited.
 Return JSON:
 {
  "facts": [{"id": "<fact id>", "elicited": true|false, "evidence": "<short quote of the student question or empty>"}],
