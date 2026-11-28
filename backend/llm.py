@@ -12,12 +12,21 @@ OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5")
 ROLE_PREFERENCE = {"patient": "openai", "feedback": "openai", "agent": "bedrock", "casegen": "bedrock"}
 
 
+def override(role: str | None = None) -> str | None:
+    """Explicit provider choice from the environment: per-role first, then LLM_PROVIDER=openrouter for every role."""
+    if role and os.getenv(f"LLM_PROVIDER_{role.upper()}"):
+        return os.getenv(f"LLM_PROVIDER_{role.upper()}")
+    if os.getenv("LLM_PROVIDER") == "openrouter":
+        return "openrouter"
+    return None
+
+
 def provider(role: str | None = None) -> str:
     """Patient realism is best on OpenAI (Avelios key); the autonomous coach runs on Bedrock (Reply)."""
+    o = override(role)
+    if o:
+        return o
     if role:
-        p = os.getenv(f"LLM_PROVIDER_{role.upper()}")
-        if p:
-            return p
         pref = ROLE_PREFERENCE.get(role)
         if pref == "openai" and os.getenv("OPENAI_API_KEY"):
             return "openai"
@@ -93,7 +102,8 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov in ("openai", "openrouter"):
         r = _openai(prov).chat.completions.create(
-            model=model or _model(prov), max_completion_tokens=max_tokens, temperature=temperature,
+            model=model or _model(prov), temperature=temperature,
+            **({"max_tokens": max_tokens} if prov == "openrouter" else {"max_completion_tokens": max_tokens}),
             messages=[{"role": "system", "content": system}] + messages,
         )
         if r.usage:

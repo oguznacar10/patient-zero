@@ -8,7 +8,6 @@ from . import llm, store
 
 START = {"easy": 70, "medium": 55, "hard": 40, "extreme": 25}
 EMOTIONS = ["calm", "anxious", "scared", "annoyed", "sad", "embarrassed", "relieved", "guarded", "angry"]
-MODEL = os.getenv("MOOD_MODEL", "gpt-4.1-mini")
 
 SYSTEM = f"""You track the emotional state of a simulated patient during a medical interview.
 Given the patient's personality, the current trust in the student (0-100) and emotion, the patient's previous line and the student's latest turn,
@@ -38,7 +37,9 @@ def update(sid: str, case: dict, student_text: str, last_patient: str = "") -> d
             f"Current trust: {st['trust']}, emotion: {st['emotion']}\n"
             f"Patient's previous line: {last_patient or '(none)'}\nStudent's latest turn: {student_text}")
     try:
-        r = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=80, prov="openai", model=MODEL)
+        prov = llm.override("mood") or "openai"
+        model = os.getenv("MOOD_MODEL") or ("gpt-4.1-mini" if prov == "openai" else llm._model(prov))
+        r = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=80, prov=prov, model=model)
         delta = max(-15, min(15, int(r.get("delta", 0))))
         emo = r.get("emotion") if r.get("emotion") in EMOTIONS else st["emotion"]
         reason = str(r.get("reason", ""))[:60]
