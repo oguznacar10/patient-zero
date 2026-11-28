@@ -24,9 +24,12 @@ def grade(case: dict, transcript: list[dict]) -> dict:
     convo = "\n".join(f"{'STUDENT' if t['role'] == 'user' else 'PATIENT'}: {t['text']}" for t in transcript if t.get("text"))
     if not convo.strip():
         return empty(case)
+    needs = case.get("communication_needs")
+    sys = SYSTEM + (f"\nThis patient has communication needs ({needs['label']}): {needs['behaviour']}\n"
+                    f"Also grade \"adapted_communication\" 0-5 (with a skill_comment): {needs['good_practice']}" if needs else "")
     user = f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n\nTRANSCRIPT:\n{convo}"
     try:
-        g = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=3000, prov=llm.provider("feedback"))
+        g = llm.chat_json(sys, [{"role": "user", "content": user}], max_tokens=3000, prov=llm.provider("feedback"))
     except Exception as e:
         return empty(case) | {"error": f"grading failed: {e}"}
     return finalize(case, g)
@@ -44,7 +47,8 @@ def finalize(case: dict, g: dict) -> dict:
     g["coverage"] = round(100 * sum(f["elicited"] for f in facts) / max(1, len(facts)))
     g["critical_coverage"] = round(100 * sum(f["elicited"] for f in crit) / max(1, len(crit)))
     skills = g.get("skills") or {}
-    g["skills"] = {s: max(0, min(5, int(skills.get(s, 0) or 0))) for s in SKILLS}
+    keys = SKILLS + (["adapted_communication"] if case.get("communication_needs") else [])
+    g["skills"] = {s: max(0, min(5, int(skills.get(s, 0) or 0))) for s in keys}
     g["diagnosis"] = case["diagnosis"]
     return g
 

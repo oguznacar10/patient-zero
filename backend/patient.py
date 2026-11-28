@@ -49,7 +49,8 @@ def public_case(c: dict) -> dict:
     """What the student may see before the interview (no hidden facts)."""
     return {k: c.get(k) for k in ("id", "name", "age", "sex", "occupation", "avatar", "setting", "voice", "generated")} | {
         "personality": c["personality"]["summary"], "learning_objectives": c.get("learning_objectives", []),
-        "recommended_level": c.get("recommended_level", "medium")}
+        "recommended_level": c.get("recommended_level", "medium"),
+        "communication_needs": (c.get("communication_needs") or {}).get("label")}
 
 
 def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> str:
@@ -73,7 +74,7 @@ Setting: {c['setting']}
 Personality: {p['summary']}
 How you speak: {p['speech_style']}
 Emotion: {p['emotion']}
-Quirks: {'; '.join(p.get('quirks', []))}
+Quirks: {'; '.join(p.get('quirks', []))}{chr(10) + "Communication needs (play this respectfully and realistically, never as a caricature): " + c["communication_needs"]["behaviour"] if c.get("communication_needs") else ""}
 
 YOUR MEDICAL STORY (the ONLY facts that exist; say them in your own lay words, close to the SAY text)
 {chr(10).join(facts)}

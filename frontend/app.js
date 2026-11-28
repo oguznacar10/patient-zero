@@ -123,6 +123,7 @@ async function viewPatients() {
       <div class="text-sm mt-2">${esc(c.setting)}</div>
       <div class="text-xs text-slate-500 mt-2 italic">${esc(c.personality)}</div>
       <div class="mt-2 flex gap-1 items-center"><span class="text-xs text-slate-400">designed for</span> ${levelBadge(c.recommended_level)}
+      ${c.communication_needs ? `<span class="inline-block text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">${esc(c.communication_needs)}</span>` : ''}
       ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>
       <div class="flex gap-2 mt-4">
         <button class="flex-1 bg-sky-600 text-white rounded-lg py-2 text-sm disabled:opacity-40" ${STATUS.voice ? '' : 'disabled title="needs OpenAI key"'} onclick="startSession('${c.id}','voice')">🎙️ Voice</button>
@@ -254,7 +255,7 @@ async function endSession(sid) {
 async function viewFeedback(sid) {
   const s = await api(`/api/session/${sid}`);
   const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
-  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations'};
+  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
       <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>
       <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
