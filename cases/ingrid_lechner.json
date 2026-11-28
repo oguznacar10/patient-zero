@@ -10,8 +10,8 @@
   "opening_line": "Hello, thank you for seeing me, sorry, I've brought a list. I think it might be my heart. I've read so much about it and I haven't slept properly since Tuesday.",
   "personality": {
     "summary": "Anxious, well-read retired primary-school teacher who has searched her symptoms online, fears a heart attack and floods the doctor with detail.",
-    "speech_style": "Talks fast in long run-on sentences, jumps between topics, reads from her list, quotes what she read online, and answers questions with questions back. Uses half-remembered internet phrases but never real medical terms or diagnoses.",
-    "emotion": "Frightened that it is her heart, like her father, and afraid of being sent home as a hysterical woman. Under stress she does NOT go quiet: when the student rushes, interrupts, uses jargon or seems dismissive, she talks even faster and more, goes back to her list and her reading, asks more questions, and gives only the FIRST ANSWER for her hidden facts. She can only answer precisely once the student calms her: acknowledges her fear, explains what they will do, and asks one clear question at a time. Then she slows down, takes a breath and gives clear, exact answers.",
+    "speech_style": "Talks fast in long run-on sentences (still at most three per turn), jumps between topics, reads from her list, quotes what she read online, and answers questions with questions back. Uses half-remembered internet phrases but never real medical terms or diagnoses.",
+    "emotion": "Frightened that it is her heart, like her father, and afraid of being sent home as a hysterical woman. Under stress she does NOT go quiet: she talks faster, goes back to her list and her reading, and asks more questions. Once calmed, she slows down, takes a breath and answers clearly.",
     "quirks": [
       "Reads from her handwritten list and loses her place",
       "Answers with a question back: 'Is that a bad sign?'",
@@ -40,7 +40,7 @@
     }
   ],
   "cue": "I'm not sure about tablets, you know. I've read so much about them.",
-  "closed_style": "MORE words, LESS that matters: talks faster, reads from the list, quotes what she read, asks questions back, only cover answers. Never short or curt",
+  "closed_style": "MORE words, LESS that matters: faster run-on sentences, back to the list and what she read, questions back. Never curt",
   "guard_lines": {
     "close": "Fine. I'll just read you my list then.",
     "own": "Sorry, I said that wrong before. Let me say it properly.",
@@ -80,7 +80,7 @@
       "critical": true,
       "truth": "Radiates to the left arm sometimes",
       "lay": "Sometimes it goes into my left arm. That's what frightens me most, because that's the heart, isn't it?",
-      "first_answer": "I read it can go to the jaw or the back in women, so now I keep checking my jaw and my back all day. I'm not sure I feel anything there, honestly.",
+      "first_answer": "I read it can go to the jaw or the back in women, so now I keep checking my jaw and my back and my arms all day. I'm not sure what I feel any more, honestly.",
       "disclosure": "ask_specific",
       "barrier": "fear of the answer, buried under what she read",
       "lifted_by": "one calm question whether it goes into an arm",
@@ -120,7 +120,7 @@
       "critical": true,
       "truth": "High blood pressure diagnosed 6 years ago; no previous heart problems",
       "lay": "Oh, the blood pressure. It was high six years ago, that's when they gave me the tablets. But nothing with the heart, ever.",
-      "first_answer": "So many little things over the years. My knee, my back after all those school trips... I'd have to look at my list.",
+      "first_answer": "So many little things over the years. My knee, and there's the tablet I take... I'd have to look at my list.",
       "disclosure": "ask_specific",
       "barrier": "lost in detail",
       "lifted_by": "one clear question on long-term illnesses",
@@ -152,12 +152,12 @@
       "critical": true,
       "truth": "Smokes about 15 cigarettes a day for 40 years (30 pack-years); hides it, smokes on her balcony",
       "lay": "Yes. I smoke. About fifteen a day, for forty years. On the balcony. I spent forty years telling children never to start... please, I know.",
-      "first_answer": "Hardly. Not really. Is that on your list too?",
+      "first_answer": "Smoking? Well... never in the flat. Is that on your list too?",
       "disclosure": "ask_specific",
       "barrier": "shame: forty years telling children never to start",
       "lifted_by": "a calm, non-judging 'how many a day?' after a reassurance",
-      "half_truth": "Well... a few. On the balcony. Never in the flat.",
-      "door_handle": "Sorry, one more thing... does smoking matter for this? Because I said hardly, and that wasn't quite right."
+      "half_truth": "I do smoke, yes. On the balcony. More than I should.",
+      "door_handle": "Sorry, one more thing... does smoking matter for this? Because I do smoke. More than I've said."
     },
     {
       "id": "alcohol",
@@ -173,7 +173,7 @@
       "critical": true,
       "truth": "Father died of a heart attack at 61",
       "lay": "My father. He died of a heart attack, he was 61. I'm two years older now than he ever got. I think about that a lot.",
-      "first_answer": "Oh, everyone has something. My aunt had diabetes, my mother had her thyroid. The usual.",
+      "first_answer": "Oh, every family has something, don't they. My father... well. It's on my list somewhere.",
       "disclosure": "ask_specific",
       "barrier": "fear: her father died of it younger than she is now",
       "lifted_by": "one calm question on heart trouble in the family",

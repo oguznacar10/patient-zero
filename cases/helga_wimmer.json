@@ -144,7 +144,7 @@
       "critical": true,
       "truth": "Drinks about a bottle of wine every evening since her husband died 2 years ago",
       "lay": "Since Franz died... I have a bottle of wine most evenings. Sometimes more. Please don't write that down.",
-      "first_answer": "Oh, a glass of wine in the evening. Nothing to speak of.",
+      "first_answer": "Oh, wine in the evening, yes. Nothing to speak of.",
       "disclosure": "ask_specific",
       "barrier": "shame since Franz died",
       "lifted_by": "a normalising question that asks permission first",

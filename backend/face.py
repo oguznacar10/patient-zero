@@ -28,7 +28,7 @@ ANAM_TAGS = ["[excited]", "[happily]", "[cheerfully]", "[elated]", "[laugh]", "[
 TAG_RULE = f"""
 YOUR VOICE AND FACE: your words are spoken by a voice actor with a live face. You may start a reply with ONE tag in square brackets
 that fits how you feel right now, placed before the words. Use only these tags: {' '.join(ANAM_TAGS)}. Never explain a tag or describe it in words.
-Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
+Speak at a natural, normal pace like a real person, in your own speech style, with fillers like "uh", "well", "you know" where they fit."""
 
 _lock = threading.Lock()
 _minted: dict[str, bool] = {}

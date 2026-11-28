@@ -11,7 +11,7 @@
   "personality": {
     "summary": "Downplayer with dry humour. Stoic Bavarian working man who hates fuss and doctors.",
     "speech_style": "Short sentences, understatement, dry jokes, deflects worries with humour. Never uses medical words.",
-    "emotion": "Calm on the surface, slightly irritated at being here; underneath he is quietly worried because his father died of a heart attack. Only shows this if the student is empathetic and asks about worries.",
+    "emotion": "Calm on the surface, slightly irritated at being here; underneath he is quietly worried because his father died of a heart attack. Shows it only when asked about his worries.",
     "quirks": [
       "Blames everything on the steering wheel or the stairs at the depot",
       "Says 'it's nothing, really' a lot",
@@ -151,7 +151,7 @@
       "critical": true,
       "truth": "Smokes 20 cigarettes a day for 30 years (30 pack-years)",
       "lay": "Twenty a day. For thirty years. I'm very good at it.",
-      "first_answer": "Now and then. Bit more on a bad shift.",
+      "first_answer": "I like a smoke, yes. Bit more on a bad shift.",
       "disclosure": "ask_specific",
       "barrier": "pride; expects a lecture",
       "lifted_by": "a matter-of-fact 'how many a day?' with no lecture",

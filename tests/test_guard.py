@@ -106,6 +106,50 @@ def test_easy_keeps_reveal_everything():
         assert guard_block(c, "easy") == ""
 
 
+def test_demo_bladder_sequence_is_carried_by_the_prompt():
+    c = load_cases()["markus_vogel"]
+    bladder = next(f for f in c["facts"] if f["id"] == "bladder")
+    assert "plain question on passing urine" not in bladder["lifted_by"], "the rushed first question must get COVER"
+    assert "wait" in bladder["lifted_by"]
+    p = face_prompt(c, "hard")
+    assert "or the same question asked again, gets FULL at any step" in p
+    assert 'say "Forget it." once, then still answer' in p
+    assert "own it first, in words like:" in p
+
+
+COVER_MUST_NOT_SAY = {
+    ("gerd_brandl", "smoking"): ["now and then"],
+    ("ingrid_lechner", "smoking"): ["hardly", "not really"],
+    ("ingrid_lechner", "family"): ["aunt", "diabetes", "thyroid"],
+    ("ingrid_lechner", "pmh"): ["my back"],
+    ("helga_wimmer", "alcohol"): ["a glass"],
+}
+
+
+@pytest.mark.parametrize("key", sorted(COVER_MUST_NOT_SAY))
+def test_cover_answers_minimise_without_a_new_false_fact(key):
+    f = next(f for f in load_cases()[key[0]]["facts"] if f["id"] == key[1])
+    assert not any(w in f["first_answer"].lower() for w in COVER_MUST_NOT_SAY[key]), f["first_answer"]
+
+
+def test_ingrid_door_handle_works_when_smoking_was_never_asked():
+    door = next(f for f in load_cases()["ingrid_lechner"]["facts"] if f.get("door_handle"))
+    assert "I said" not in door["door_handle"]
+
+
+def test_ingrid_radiation_cover_carries_its_clue():
+    f = next(f for f in load_cases()["ingrid_lechner"]["facts"] if f["id"] == "radiation")
+    assert "arm" in f["first_answer"]
+
+
+def test_no_second_openness_rule_outside_the_guard():
+    cases = load_cases()
+    assert "can only answer precisely" not in cases["ingrid_lechner"]["personality"]["emotion"]
+    assert "empathetic" not in cases["gerd_brandl"]["personality"]["emotion"]
+    assert "at most three per turn" in cases["ingrid_lechner"]["personality"]["speech_style"]
+    assert "short sentences" not in face.TAG_RULE
+
+
 def test_case_without_guard_data_gets_generic_block():
     c = dict(load_cases()["markus_vogel"])
     for k in ("needs", "cue", "closed_style", "guard_lines"):
