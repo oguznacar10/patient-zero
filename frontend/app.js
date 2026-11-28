@@ -16,14 +16,41 @@ window.addEventListener('hashchange', route);
 init();
 async function init() {
   STATUS = await api('/api/status');
-  $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? 'OpenAI Realtime' : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
+  $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
   route();
 }
 function route() {
   clearInterval(pollTimer);
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate}[page] || viewDashboard)(arg);
+  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, leaderboard: viewLeaderboard}[page] || viewDashboard)(arg);
+}
+
+/* ---------------- Leaderboard ---------------- */
+async function viewLeaderboard() {
+  const d = await api('/api/leaderboard?days=7');
+  const medal = ['🥇', '🥈', '🥉'];
+  const podium = d.ranking.slice(0, 3).map((r, i) => `<div class="flex-1 text-center ${i === 0 ? 'order-2 -mt-4' : i === 1 ? 'order-1' : 'order-3'}">
+    ${card(`<div class="text-5xl">${medal[i]}</div><div class="font-bold text-lg mt-1 ${r.name === STUDENT ? 'text-sky-600' : ''}">${esc(r.name)}${r.name === STUDENT ? ' (you)' : ''}</div>
+      <div class="text-3xl font-extrabold">${r.points}</div><div class="text-xs text-slate-500">points · ${r.patients} patients</div>
+      <div class="mt-2 text-xs bg-amber-50 text-amber-700 rounded-lg px-2 py-1">🎁 ${esc(d.prizes[i] || '')}</div>`, i === 0 ? 'ring-2 ring-amber-300' : '')}</div>`).join('');
+  const rows = d.ranking.map(r => `<tr class="border-t ${r.name === STUDENT ? 'bg-sky-50 font-semibold' : ''}"><td class="py-2 pl-2">${medal[r.rank - 1] || r.rank}</td>
+    <td>${esc(r.name)}${r.name === STUDENT ? ' (you)' : ''}${r.demo ? ' <span class="text-xs text-slate-400">demo</span>' : ''}</td><td class="text-right">${r.patients}</td><td class="text-right">${r.sessions}</td>
+    <td class="text-right ${r.improvement > 0 ? 'text-emerald-600' : 'text-slate-400'}">${r.improvement > 0 ? '+' : ''}${r.improvement}</td><td class="text-right pr-2 font-bold">${r.points}</td></tr>`).join('');
+  const imp = d.most_improved.map((r, i) => `<li class="flex justify-between py-1"><span>${medal[i]} ${esc(r.name)}</span><span class="text-emerald-600 font-semibold">+${r.improvement}</span></li>`).join('');
+  const me = d.ranking.find(r => r.name === STUDENT);
+  $('#view').innerHTML = `
+    <div class="flex items-end justify-between mb-6"><div><h1 class="text-2xl font-bold">Leaderboard</h1>
+      <p class="text-slate-500 text-sm">This week · top 3 win a prize · ${me ? `you are #${me.rank}` : 'do an interview to join'}</p></div></div>
+    <div class="flex gap-4 items-end mb-6">${podium}</div>
+    <div class="grid md:grid-cols-3 gap-5">
+      <div class="md:col-span-2">${card(`<table class="w-full text-sm"><thead class="text-slate-500 text-xs"><tr><th class="text-left pl-2">#</th><th class="text-left">Student</th>
+        <th class="text-right">Patients</th><th class="text-right">Sessions</th><th class="text-right">Progress</th><th class="text-right pr-2">Points</th></tr></thead><tbody>${rows}</tbody></table>`)}</div>
+      <div class="space-y-5">${card(`<div class="font-semibold mb-2">📈 Most improved</div><ul class="text-sm">${imp || '<li class="text-slate-400">nobody yet</li>'}</ul>
+        <div class="text-xs text-slate-500 mt-2">Points gained from first to latest interview this week, so beginners can win too.</div>`)}
+      ${card(`<div class="font-semibold mb-2">How points work</div><div class="text-sm text-slate-600">Per patient, your <b>best</b> interview counts once:
+        60% critical facts + 40% communication, times the difficulty: Easy ×0.5, Medium ×1, Hard ×1.5, Overkill ×2. Repeating an easy case doesn't help; harder patients do.</div>`)}</div>
+    </div>`;
 }
 
 /* ---------------- Dashboard (the autonomous agent) ---------------- */

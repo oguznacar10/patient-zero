@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import mood, tts, agent, casegen, feedback, llm, store
+from . import leaderboard, mood, tts, agent, casegen, feedback, llm, store
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -68,7 +68,7 @@ class ProfileIn(BaseModel):
 @app.get("/api/status")
 def status():
     roles = {r: llm.provider(r) for r in llm.ROLE_PREFERENCE}
-    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "realtime_model": REALTIME_MODEL,
+    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "voice_engine": VOICE_ENGINE, "realtime_model": REALTIME_MODEL,
             "bedrock_model": llm.BEDROCK_MODEL if "bedrock" in roles.values() else None}
 
 
@@ -262,6 +262,21 @@ def patient_voice(sid: str):
 def get_session(sid: str):
     m = mood.get(sid)
     return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"]}}
+
+
+@app.get("/api/leaderboard")
+def get_leaderboard(days: int = 7):
+    return leaderboard.board(days)
+
+
+class Prizes(BaseModel):
+    prizes: list[str]
+
+
+@app.put("/api/leaderboard/prizes")
+def set_prizes(b: Prizes):
+    store.kv_set("leaderboard:prizes", b.prizes[:3])
+    return {"prizes": b.prizes[:3]}
 
 
 @app.get("/api/students/{student}/dashboard")
