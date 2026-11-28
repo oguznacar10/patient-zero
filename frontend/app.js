@@ -23,7 +23,7 @@ function route() {
   clearInterval(pollTimer);
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, leaderboard: viewLeaderboard}[page] || viewDashboard)(arg);
+  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, leaderboard: viewLeaderboard, plan: viewDashboard}[page] || viewHome)(arg);
 }
 
 /* ---------------- Leaderboard ---------------- */
@@ -51,6 +51,39 @@ async function viewLeaderboard() {
       ${card(`<div class="font-semibold mb-2">How points work</div><div class="text-sm text-slate-600">Per patient, your <b>best</b> interview counts once:
         60% critical facts + 40% communication, times the difficulty: Easy ×0.5, Medium ×1, Hard ×1.5, Overkill ×2. Repeating an easy case doesn't help; harder patients do.</div>`)}</div>
     </div>`;
+}
+
+/* ---------------- Home: title, difficulty, start ---------------- */
+let MODE = localStorage.mode || 'voice';
+async function viewHome() {
+  const keys = Object.keys(LEVELS);
+  const [cases, d] = await Promise.all([api('/api/cases'), api(`/api/students/${STUDENT}/dashboard`).catch(() => null)]);
+  const next = d && d.plan.find(p => !p.done);
+  const voiceOk = STATUS.voice; if (!voiceOk) MODE = 'text';
+  const seg = (m, label) => `<button onclick="MODE=localStorage.mode='${m}';viewHome()" class="px-4 py-1.5 rounded-full text-sm ${MODE === m ? 'bg-white shadow font-semibold' : 'text-slate-500'}" ${m === 'voice' && !voiceOk ? 'disabled' : ''}>${label}</button>`;
+  $('#view').innerHTML = `<div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
+    <div class="text-6xl mb-3">🩺</div>
+    <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">Patient Zero</h1>
+    <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p>
+    <div class="w-full max-w-md mt-10">
+      <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
+      <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
+      <div class="mt-3 font-semibold text-lg" id="lvlName">${LEVELS[LEVEL][0]}</div>
+      <div class="text-sm text-slate-500 h-5" id="lvlDesc">${LEVELS[LEVEL][2]}</div>
+    </div>
+    <button onclick="startHome()" class="mt-8 bg-sky-600 hover:bg-sky-700 text-white text-xl font-semibold rounded-2xl px-14 py-4 shadow-lg">Start</button>
+    <div class="mt-4 inline-flex bg-slate-100 rounded-full p-1">${seg('voice', '🎙️ Voice')}${seg('text', '⌨️ Text')}</div>
+    <a href="#/patients" class="mt-4 text-sm text-sky-600">or choose a patient</a>
+    ${next ? `<a href="#/plan" class="mt-10 text-sm text-slate-500 hover:text-sky-600">🤖 Your coach booked: <b>${esc(next.case_name.replace(/ ".*?"/, ''))}</b>, ${fmtTime(next.start)}</a>` : ''}
+  </div>`;
+  window._homeCases = cases;
+}
+function startHome() {
+  const cs = window._homeCases || [];
+  const fit = cs.filter(c => (c.recommended_level || 'medium') === LEVEL && !c.generated);
+  const pool = fit.length ? fit : cs;
+  const c = pool[Math.floor(Math.random() * pool.length)];
+  startSession(c.id, MODE, LEVEL);
 }
 
 /* ---------------- Dashboard (the autonomous agent) ---------------- */
@@ -345,7 +378,7 @@ async function viewFeedback(sid) {
         <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
       ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
-        <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
+        <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/plan">See plan</a></div>`)}
       ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2" title="${esc((f.skill_comments || {})[k] || '')}"><div class="flex justify-between text-sm"><span>${names[k] || k}</span><span>${v}/5</span></div>${bar(v)}</div>`).join('')}`)}
     </div>
     ${fold('💡 Replay: moments you could have followed up', cueCard(s, f))}
