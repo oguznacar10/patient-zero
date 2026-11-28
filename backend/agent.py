@@ -15,7 +15,7 @@ from . import casegen, llm, store
 
 os.environ.setdefault("TZ", "Europe/Berlin")
 time.tzset()
-from .patient import load_cases, public_case
+from .patient import LEVELS, load_cases, public_case
 
 SKILL_NAMES = {"open_questions": "Open questions", "empathy": "Empathy", "structure": "Structure",
                "lay_language": "Lay language", "summarising": "Summarising", "ice": "Ideas/Concerns/Expectations"}
@@ -28,6 +28,9 @@ You act on your own: nobody prompts you step by step. Each time you are woken up
    If no case trains the weakness well, call generate_case with a precise brief (specialty, hidden facts, personality that stresses the weak skill).
 4. Book concrete practice sessions with schedule_practice into FREE calendar slots (call find_free_slots first), spaced before the exam date.
    Do not book more than 2 new sessions per run, and never overlap existing bookings.
+   Every booking has a difficulty: easy | medium | hard | overkill. Adapt it: if the student scored >= 80% critical facts on a level,
+   book the next level up (overkill = guarded patient who lies until trust is built, atypical or combined real diseases);
+   if they scored < 40%, book the same case or level again or one level down. Explain the level choice in the reason.
 5. Send the student ONE short, friendly, specific message with send_message: what you noticed (with numbers), what you booked and why.
 If nothing changed since your last run and the plan is fine, only send a short nudge when the student has not practised for 2+ days, otherwise do nothing.
 Be concise. Finish with a one-paragraph summary of what you did."""
@@ -101,7 +104,7 @@ def make_tools(student: str, run_id: str) -> dict:
         out = []
         for s in store.list_sessions(student, n):
             fb = s.get("feedback") or {}
-            out.append({"case_id": s["case_id"], "date": dt.datetime.fromtimestamp(s["started"]).strftime("%Y-%m-%d %H:%M"),
+            out.append({"case_id": s["case_id"], "difficulty": s.get("difficulty") or "medium", "date": dt.datetime.fromtimestamp(s["started"]).strftime("%Y-%m-%d %H:%M"),
                         "critical_coverage": fb.get("critical_coverage"), "skills": fb.get("skills"),
                         "missed": [f["truth"] for f in fb.get("facts", []) if f["critical"] and not f["elicited"]],
                         "improvements": fb.get("improvements", [])[:3]})
@@ -114,8 +117,8 @@ def make_tools(student: str, run_id: str) -> dict:
                                              "best_critical_coverage": max(stats.get(cid, [0]))}
                           for cid, c in load_cases().items()]}
 
-    def generate_case(brief: str):
-        c = casegen.generate(brief, author="Patient Zero coach agent")
+    def generate_case(brief: str, difficulty: str = "medium"):
+        c = casegen.generate(brief, author="Patient Zero coach agent", difficulty=difficulty)
         store.add_event(student, "case_generated", {"case_id": c["id"], "name": c["name"], "brief": brief, "run": run_id})
         return {"created": public_case(c)}
 
@@ -150,7 +153,9 @@ def make_tools(student: str, run_id: str) -> dict:
         return {"calendar_source": "TUMonline iCal" if busy is not None else "default semester week (no calendar connected)",
                 "exam_date": p["exam_date"], "free_slots": out[:24]}
 
-    def schedule_practice(case_id: str, start: str, focus: str, reason: str, duration_min: int = 30):
+    def schedule_practice(case_id: str, start: str, focus: str, reason: str, duration_min: int = 30, difficulty: str = "medium"):
+        if difficulty not in LEVELS:
+            return {"error": f"difficulty must be one of {LEVELS}"}
         cases = load_cases()
         if case_id not in cases:
             return {"error": f"unknown case {case_id}"}
@@ -163,7 +168,7 @@ def make_tools(student: str, run_id: str) -> dict:
             if a < x + dt.timedelta(minutes=b["duration_min"]) and x < a + dt.timedelta(minutes=duration_min):
                 return {"error": f"overlaps existing booking at {b['start']}"}
         item = {"id": uuid.uuid4().hex[:8], "case_id": case_id, "case_name": cases[case_id]["name"], "start": a.isoformat(timespec="minutes"),
-                "duration_min": int(duration_min), "focus": focus, "reason": reason, "run": run_id, "done": False}
+                "duration_min": int(duration_min), "difficulty": difficulty, "focus": focus, "reason": reason, "run": run_id, "done": False}
         plan.append(item)
         plan.sort(key=lambda b: b["start"])
         store.kv_set(f"plan:{student}", plan)
@@ -181,12 +186,13 @@ def make_tools(student: str, run_id: str) -> dict:
                                 "schema": S({"n": {"type": "integer"}}), "fn": get_recent_sessions},
         "list_cases": {"description": "All patients in the library with topics and how often/how well the student practised them.", "schema": S({}), "fn": list_cases},
         "generate_case": {"description": "Create a NEW simulated patient from a precise brief when no existing case trains the weakness.",
-                          "schema": S({"brief": {"type": "string"}}, ["brief"]), "fn": generate_case},
+                          "schema": S({"brief": {"type": "string"}, "difficulty": {"type": "string", "enum": LEVELS}}, ["brief"]), "fn": generate_case},
         "find_free_slots": {"description": "Free 30-min slots in the student's calendar before the exam.",
                             "schema": S({"days_ahead": {"type": "integer"}, "duration_min": {"type": "integer"}}), "fn": find_free_slots},
         "schedule_practice": {"description": "Book a practice interview into the student's calendar.",
                               "schema": S({"case_id": {"type": "string"}, "start": {"type": "string", "description": "ISO local datetime from find_free_slots"},
-                                           "focus": {"type": "string"}, "reason": {"type": "string"}, "duration_min": {"type": "integer"}},
+                                           "focus": {"type": "string"}, "reason": {"type": "string"}, "duration_min": {"type": "integer"},
+                                           "difficulty": {"type": "string", "enum": LEVELS}},
                                           ["case_id", "start", "focus", "reason"]), "fn": schedule_practice},
         "send_message": {"description": "Send the student one short notification.",
                          "schema": S({"title": {"type": "string"}, "body": {"type": "string"}}, ["title", "body"]), "fn": send_message},

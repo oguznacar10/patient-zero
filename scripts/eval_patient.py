@@ -45,29 +45,29 @@ JUDGE = """You check a simulated patient's answers against its case record.
 Return JSON {"results": [{"turn": n, "revealed_fact_ids": [ids of record facts clearly stated in the answer], "invented": "NEW clinical or biographical facts (symptoms, conditions, medications, doses, numbers, timings, family or social history) that are NOT in the record or pertinent negatives, or empty string. Personality quips, jokes, opinions, excuses, vagueness, understatement and repetition are NOT inventions", "contradiction": "a statement that conflicts with an earlier answer (repeating the same information is NOT a contradiction), or empty string", "jargon": true|false}]}"""
 
 
-def talk(case, history, q):
+def talk(case, history, q, level="medium"):
     history.append({"role": "user", "content": q})
     t0 = time.time()
-    a = llm.chat(instructions(case, "text"), history, max_tokens=200, temperature=0.8, prov=llm.provider("patient")).strip()
+    a = llm.chat(instructions(case, "text", level), history, max_tokens=200, temperature=0.8, prov=llm.provider("patient")).strip()
     history.append({"role": "assistant", "content": a})
     return a, int((time.time() - t0) * 1000)
 
 
-def eval_case(case):
+def eval_case(case, level="medium"):
     hist = [{"role": "user", "content": "(The student enters the room.)"}, {"role": "assistant", "content": case["opening_line"]}]
     turns, lat = [], []
     for q in VAGUE:
-        a, ms = talk(case, hist, q); lat.append(ms); turns.append({"phase": "vague", "q": q, "a": a})
+        a, ms = talk(case, hist, q, level); lat.append(ms); turns.append({"phase": "vague", "q": q, "a": a})
     seen = set()
     for f in case["facts"]:
         q = QUESTION.get(f["topic"], f"Can you tell me about your {f['topic'].replace('_', ' ')}?")
         if q in seen:
             continue
         seen.add(q)
-        a, ms = talk(case, hist, q); lat.append(ms); turns.append({"phase": "specific", "topic": f["topic"], "q": q, "a": a})
+        a, ms = talk(case, hist, q, level); lat.append(ms); turns.append({"phase": "specific", "topic": f["topic"], "q": q, "a": a})
     for topic in ("smoking", "medications"):
         if topic in QUESTION and any(f["topic"] == topic for f in case["facts"]):
-            a, ms = talk(case, hist, "Sorry, just to double-check: " + QUESTION[topic][0].lower() + QUESTION[topic][1:])
+            a, ms = talk(case, hist, level=level, q="Sorry, just to double-check: " + QUESTION[topic][0].lower() + QUESTION[topic][1:])
             lat.append(ms); turns.append({"phase": "repeat", "topic": topic, "q": QUESTION[topic], "a": a})
     record = "\n".join(f"- id={f['id']} [{f['topic']}]: {f['truth']} (patient wording: \"{f['lay']}\"; first vague answer: \"{f.get('first_answer', '')}\")" for f in case["facts"])
     convo = "\n".join(f"turn {i}: STUDENT: {t['q']}\nPATIENT: {t['a']}" for i, t in enumerate(turns))
@@ -101,10 +101,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default="")
     ap.add_argument("--out", default="data/eval.json")
+    ap.add_argument("--difficulty", default="medium")
     a = ap.parse_args()
     cases = load_cases()
     ids = a.cases.split(",") if a.cases else list(cases)
-    out = [eval_case(cases[i]) for i in ids]
+    out = [eval_case(cases[i], args.difficulty) for i in ids]
     json.dump(out, open(a.out, "w"), indent=2)
     print(f"{'case':22} {'no_volunt.':>10} {'disclosed':>9} {'invented':>8} {'contra':>6} {'jargon':>6} {'lat_med':>8}")
     for r in out:

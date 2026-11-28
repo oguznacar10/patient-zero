@@ -40,8 +40,8 @@ async function viewDashboard() {
     const plan = d.plan.filter(p => !p.done).map(p => `
       <div class="flex items-start gap-3 py-3 border-b last:border-0">
         <div class="text-xs text-slate-500 w-28 shrink-0">${fmtTime(p.start)}<br>${p.duration_min} min</div>
-        <div class="flex-1"><div class="font-medium">${esc(p.case_name)}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
-        <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}')">Start</button>
+        <div class="flex-1"><div class="font-medium">${esc(p.case_name)} ${levelBadge(p.difficulty)}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
+        <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}','${p.difficulty || 'medium'}')">Start</button>
       </div>`).join('') || '<div class="text-sm text-slate-400 py-2">No sessions booked yet. Do a first interview, the coach plans the rest.</div>';
     const icon = {message: '💬', practice_booked: '📅', case_generated: '🧬', session_done: '✅', agent_run: '🤖'};
     const events = d.events.map(e => {
@@ -90,25 +90,37 @@ async function runAgent(btn) {
 }
 
 /* ---------------- Patients ---------------- */
+const LEVELS = {easy: ['Easy', 'bg-emerald-100 text-emerald-800', 'Cooperative, tells you a lot once you touch a topic'],
+  medium: ['Medium', 'bg-sky-100 text-sky-800', 'Hides things until you ask the specific question'],
+  hard: ['Hard', 'bg-amber-100 text-amber-800', 'Guarded, tangents, red herrings; opens up only with empathy'],
+  overkill: ['Overkill', 'bg-rose-100 text-rose-800', 'Lies about embarrassing things until you build trust; atypical story']};
+let LEVEL = localStorage.level || 'medium';
+const levelBadge = l => `<span class="inline-block text-xs rounded-full px-2 py-0.5 ${LEVELS[l || 'medium'][1]}">${LEVELS[l || 'medium'][0]}</span>`;
+function setLevel(l) { LEVEL = localStorage.level = l; viewPatients(); }
 async function viewPatients() {
   const cases = await api('/api/cases');
   $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
-    <p class="text-slate-500 mb-5">You only see what you'd know walking into the room. Everything else, you have to ask.</p>
+    <p class="text-slate-500 mb-4">You only see what you'd know walking into the room. Everything else, you have to ask.</p>
+    <div class="flex flex-wrap items-center gap-2 mb-5"><span class="text-sm font-medium mr-1">Difficulty</span>
+      ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
+      <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
     <div class="grid md:grid-cols-3 gap-5">${cases.map(c => card(`
       <div class="text-4xl mb-2">${c.avatar || '🧑'}</div>
       <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
       <div class="text-sm mt-2">${esc(c.setting)}</div>
       <div class="text-xs text-slate-500 mt-2 italic">${esc(c.personality)}</div>
-      ${c.generated ? '<span class="inline-block mt-2 text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}
+      <div class="mt-2 flex gap-1 items-center"><span class="text-xs text-slate-400">designed for</span> ${levelBadge(c.recommended_level)}
+      ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>
       <div class="flex gap-2 mt-4">
         <button class="flex-1 bg-sky-600 text-white rounded-lg py-2 text-sm disabled:opacity-40" ${STATUS.voice ? '' : 'disabled title="needs OpenAI key"'} onclick="startSession('${c.id}','voice')">🎙️ Voice</button>
         <button class="flex-1 border rounded-lg py-2 text-sm" onclick="startSession('${c.id}','text')">⌨️ Text</button>
       </div>`)).join('')}</div>`;
 }
-async function startSession(caseId, mode) {
-  const {session_id} = await api('/api/session', {method: 'POST', body: JSON.stringify({case_id: caseId, student: STUDENT, mode})});
-  sessionStorage.mode = mode; sessionStorage.caseId = caseId;
+async function startSession(caseId, mode, difficulty) {
+  difficulty = difficulty || LEVEL;
+  const {session_id} = await api('/api/session', {method: 'POST', body: JSON.stringify({case_id: caseId, student: STUDENT, mode, difficulty})});
+  sessionStorage.mode = mode; sessionStorage.caseId = caseId; sessionStorage.level = difficulty;
   location.hash = `#/room/${session_id}`;
 }
 
@@ -124,6 +136,7 @@ async function viewRoom(sid) {
       ${card(`<div class="flex flex-col items-center text-center">
         <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 flex items-center justify-center text-6xl transition">${c.avatar || '🧑'}</div>
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
+        <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
         <div class="text-sm mt-2">${esc(c.setting)}</div>
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
@@ -237,7 +250,7 @@ async function viewFeedback(sid) {
   const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
   $('#view').innerHTML = `
     <div class="grid md:grid-cols-3 gap-5">
-      ${card(`<div class="text-sm text-slate-500">Critical facts elicited</div><div class="text-5xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
+      ${card(`<div class="flex justify-between items-center"><div class="text-sm text-slate-500">Critical facts elicited</div>${levelBadge(f.difficulty)}</div><div class="text-5xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
         <div class="text-sm text-slate-500">all facts: ${f.coverage}%${f.latency?.median_ms ? ` · patient reply median ${f.latency.median_ms} ms` : ''}</div>
         <p class="mt-3 text-sm">${esc(f.summary)}</p>
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach agent is already planning your next sessions. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
@@ -260,6 +273,9 @@ function viewCreate() {
   $('#view').innerHTML = card(`<h1 class="text-2xl font-bold mb-1">Case creator</h1>
     <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. Patient Zero builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
     <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 45-year-old female architect with new-onset headaches, perfectionist and irritated, hides that she takes her husband's painkillers daily"></textarea>
+    <div class="mt-3 flex items-center gap-2"><label class="text-sm font-medium">Difficulty</label>
+      <select id="genLevel" class="border rounded-lg px-2 py-1 text-sm">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === LEVEL ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      <span class="text-xs text-slate-500">Overkill = rare disease, atypical presentation or two real diseases at once</span></div>
     <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
     <div id="genOut" class="mt-5"></div>`);
 }
@@ -267,9 +283,9 @@ async function genCase() {
   const b = $('#brief').value.trim(); if (!b) return;
   $('#genBtn').disabled = true; $('#genBtn').textContent = 'Generating…';
   try {
-    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b})});
+    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b, difficulty: $('#genLevel').value})});
     $('#genOut').innerHTML = `<div class="flex items-center gap-3"><span class="text-4xl">${c.avatar}</span><div><div class="font-semibold">${esc(c.name)}, ${c.age}</div><div class="text-sm text-slate-500">${esc(c.occupation)}</div></div>
-      <button class="ml-auto bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${c.id}','${STATUS.voice ? 'voice' : 'text'}')">Interview now</button></div>
+      <button class="ml-auto bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${c.id}','${STATUS.voice ? 'voice' : 'text'}','${c.recommended_level || 'medium'}')">Interview now</button></div>
       <p class="text-sm mt-2 italic">${esc(c.personality.summary)}</p>
       <table class="text-sm mt-3 w-full"><tr class="text-left text-slate-500"><th>Topic</th><th>Patient says</th><th>Disclosure</th></tr>
       ${c.facts.map(f => `<tr class="border-t"><td class="py-1 pr-2">${esc(f.topic)}</td><td class="pr-2">${esc(f.lay)}</td><td>${f.disclosure}</td></tr>`).join('')}</table>`;

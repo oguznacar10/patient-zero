@@ -49,11 +49,22 @@ def validate(c: dict) -> list[str]:
     return errs
 
 
-def generate(brief: str, author: str = "teacher") -> dict:
+LEVEL_BRIEF = {
+    "easy": "Classic textbook presentation of a common condition.",
+    "medium": "Typical presentation of a common condition.",
+    "hard": "Common condition with one benign, real distracting complaint (a red herring fact) and a guarded patient.",
+    "overkill": "Make it very hard but medically REAL: a rare disease, an atypical presentation, or two real concurrent conditions whose "
+                "symptoms overlap, plus one benign red herring fact and one embarrassing hidden fact the patient lies about at first. "
+                "Never invent diseases or physiologically impossible symptoms.",
+}
+
+
+def generate(brief: str, author: str = "teacher", difficulty: str = "medium") -> dict:
+    difficulty = difficulty if difficulty in LEVEL_BRIEF else "medium"
     last_err = None
     for _ in range(2):
         try:
-            c = llm.chat_json(SYSTEM, [{"role": "user", "content": f"Brief: {brief}"}], max_tokens=6000, prov=llm.provider("casegen"))
+            c = llm.chat_json(SYSTEM, [{"role": "user", "content": f"Brief: {brief}\nDifficulty: {difficulty}. {LEVEL_BRIEF[difficulty]}"}], max_tokens=6000, prov=llm.provider("casegen"))
         except ValueError as e:
             last_err = [f"bad JSON: {e}"]
             continue
@@ -71,7 +82,8 @@ def generate(brief: str, author: str = "teacher") -> dict:
     c.setdefault("pertinent_negatives", [])
     c.setdefault("learning_objectives", [])
     c["id"] = f"gen_{slug(c['name'])}_{int(time.time()) % 100000}"
-    c["generated"] = {"by": author, "brief": brief, "ts": time.time()}
+    c["recommended_level"] = difficulty
+    c["generated"] = {"by": author, "brief": brief, "difficulty": difficulty, "ts": time.time()}
     out = CASE_DIRS[1]
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{c['id']}.json").write_text(json.dumps(c, indent=2))

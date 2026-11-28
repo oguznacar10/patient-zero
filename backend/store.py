@@ -24,12 +24,16 @@ CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, student TEXT, case_id 
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, student TEXT, ts REAL, kind TEXT, payload TEXT);
 """)
+if "difficulty" not in [r[1] for r in _db.execute("PRAGMA table_info(sessions)")]:
+    _db.execute("ALTER TABLE sessions ADD COLUMN difficulty TEXT DEFAULT 'medium'")
+    _db.commit()
 
 
-def new_session(student: str, case_id: str, mode: str) -> str:
+def new_session(student: str, case_id: str, mode: str, difficulty: str = "medium") -> str:
     sid = uuid.uuid4().hex[:12]
     with _lock:
-        _db.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?)", (sid, student, case_id, mode, time.time(), None, "[]", None))
+        _db.execute("INSERT INTO sessions (id, student, case_id, mode, started, ended, transcript, feedback, difficulty) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (sid, student, case_id, mode, time.time(), None, "[]", None, difficulty))
         _db.commit()
     return sid
 

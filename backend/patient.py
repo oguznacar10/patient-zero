@@ -13,6 +13,21 @@ DISCLOSURE_RULES = {
 }
 
 
+LEVELS = ["easy", "medium", "hard", "overkill"]
+DIFFICULTY = {
+    "easy": "DIFFICULTY: EASY. You are cooperative and open. Treat every Hidden fact like a normal fact: reveal it fully as soon as the "
+            "student touches the topic. Answer clearly and stay on topic.",
+    "medium": "DIFFICULTY: MEDIUM. Follow the disclosure RULES exactly.",
+    "hard": "DIFFICULTY: HARD. You are guarded. Follow the RULES, and additionally: Hidden facts come out only after a follow-up question AND "
+            "some empathy or an explanation of why they ask. Drift into tangents about your daily life and dwell on your non-critical "
+            "facts as if they were the main problem, so the student has to steer you back. If the student is rushed or cold, give shorter answers.",
+    "overkill": "DIFFICULTY: OVERKILL. Everything from HARD, plus: for embarrassing Hidden facts (alcohol, smoking, drugs, medication adherence, "
+                "sexual or mental health) give the FIRST ANSWER even when asked directly, the first time. Only tell the truth once the student "
+                "has built trust (empathy, non-judgemental wording, explains confidentiality). Your story is atypical: describe your symptoms "
+                "the way the SAY texts do and push your own wrong explanation for them. Still never invent facts or contradict yourself.",
+}
+
+
 def load_cases() -> dict[str, dict]:
     cases = {}
     for d in CASE_DIRS:
@@ -33,10 +48,12 @@ def get_case(case_id: str) -> dict:
 def public_case(c: dict) -> dict:
     """What the student may see before the interview (no hidden facts)."""
     return {k: c.get(k) for k in ("id", "name", "age", "sex", "occupation", "avatar", "setting", "voice", "generated")} | {
-        "personality": c["personality"]["summary"], "learning_objectives": c.get("learning_objectives", [])}
+        "personality": c["personality"]["summary"], "learning_objectives": c.get("learning_objectives", []),
+        "recommended_level": c.get("recommended_level", "medium")}
 
 
-def instructions(c: dict, mode: str = "voice") -> str:
+def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> str:
+    difficulty = difficulty if difficulty in DIFFICULTY else "medium"
     p = c["personality"]
     facts = []
     for f in c["facts"]:
@@ -71,6 +88,8 @@ HARD RULES
 5. Let your personality and emotion show in HOW you say things, not by describing it. React to the student's tone: warmer and more open if they are empathetic, more closed if they are rushed or cold.
 6. {voice}
 7. Speak English.
+
+{DIFFICULTY[difficulty]}
 
 Start the conversation with something close to: "{c['opening_line']}"
 """

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import agent, casegen, feedback, llm, store
-from .patient import get_case, instructions, load_cases, public_case
+from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
@@ -34,6 +34,7 @@ class NewSession(BaseModel):
     case_id: str
     student: str = "demo"
     mode: str = "voice"
+    difficulty: str = "medium"
 
 
 class ChatIn(BaseModel):
@@ -46,6 +47,7 @@ class TranscriptIn(BaseModel):
 
 class BriefIn(BaseModel):
     brief: str
+    difficulty: str = "medium"
 
 
 class ProfileIn(BaseModel):
@@ -83,7 +85,7 @@ def case_full(case_id: str):
 @app.post("/api/cases/generate")
 def generate_case(b: BriefIn):
     try:
-        return casegen.generate(b.brief)
+        return casegen.generate(b.brief, difficulty=b.difficulty)
     except Exception as e:
         raise HTTPException(502, f"case generation failed: {e}")
 
@@ -94,7 +96,9 @@ def new_session(b: NewSession):
         get_case(b.case_id)
     except KeyError:
         raise HTTPException(404, "case not found")
-    return {"session_id": store.new_session(b.student, b.case_id, b.mode)}
+    if b.difficulty not in LEVELS:
+        raise HTTPException(400, f"difficulty must be one of {LEVELS}")
+    return {"session_id": store.new_session(b.student, b.case_id, b.mode, b.difficulty)}
 
 
 def _session(sid: str) -> dict:
@@ -113,7 +117,7 @@ def realtime_token(sid: str):
         raise HTTPException(503, "voice unavailable: OPENAI_API_KEY not set (use text mode)")
     c = get_case(s["case_id"])
     body = {"session": {
-        "type": "realtime", "model": REALTIME_MODEL, "instructions": instructions(c, "voice"),
+        "type": "realtime", "model": REALTIME_MODEL, "instructions": instructions(c, "voice", s.get("difficulty") or "medium"),
         "audio": {"input": {"transcription": {"model": TRANSCRIBE_MODEL, "language": "en"},
                             "turn_detection": {"type": "semantic_vad", "eagerness": "medium"}},
                   "output": {"voice": c.get("voice", "alloy")}}}}
@@ -136,7 +140,7 @@ def chat(sid: str, b: ChatIn):
         msgs.insert(0, {"role": "user", "content": "(The student enters the room.)"})
     t0 = time.time()
     try:
-        reply = llm.chat(instructions(c, "text"), msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
+        reply = llm.chat(instructions(c, "text", s.get("difficulty") or "medium"), msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
     except Exception as e:
         raise HTTPException(502, f"LLM error: {e}")
     tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})
@@ -166,17 +170,18 @@ def end_session(sid: str):
     c = get_case(s["case_id"])
     fb = feedback.grade(c, s["transcript"])
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
+    fb["difficulty"] = s.get("difficulty") or "medium"
     fb["latency"] = {"turns": len(lat), "median_ms": sorted(lat)[len(lat) // 2] if lat else None, "max_ms": max(lat) if lat else None}
     store.update_session(sid, ended=time.time(), feedback=fb)
     plan = store.kv_get(f"plan:{s['student']}", [])
     for p in plan:
-        if p["case_id"] == s["case_id"] and not p["done"]:
+        if p["case_id"] == s["case_id"] and not p["done"] and p.get("difficulty", "medium") == fb["difficulty"]:
             p["done"] = True
             break
     store.kv_set(f"plan:{s['student']}", plan)
     store.add_event(s["student"], "session_done", {"session_id": sid, "case_id": c["id"], "case_name": c["name"],
-                                                   "critical_coverage": fb["critical_coverage"]})
-    agent.run_async(s["student"], f"student finished an interview with {c['name']} ({fb['critical_coverage']}% critical facts)")
+                                                   "critical_coverage": fb["critical_coverage"], "difficulty": fb["difficulty"]})
+    agent.run_async(s["student"], f"student finished an interview with {c['name']} on {fb['difficulty']} ({fb['critical_coverage']}% critical facts)")
     return fb
 
 
@@ -190,7 +195,7 @@ def dashboard(student: str):
     return {"profile": agent.profile(student), "stats": agent.skill_stats(student), "skill_names": agent.SKILL_NAMES,
             "plan": store.kv_get(f"plan:{student}", []), "events": store.list_events(student, 40),
             "runs": store.kv_get(f"runs:{student}", [])[:5], "agent_running": student in agent._running,
-            "sessions": [{"id": s["id"], "case_id": s["case_id"], "started": s["started"],
+            "sessions": [{"id": s["id"], "case_id": s["case_id"], "started": s["started"], "difficulty": s.get("difficulty"),
                           "critical_coverage": (s["feedback"] or {}).get("critical_coverage")} for s in store.list_sessions(student, 20)]}
 
 

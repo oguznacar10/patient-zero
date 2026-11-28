@@ -12,25 +12,141 @@
     "summary": "Embarrassed, polite, a bit awkward. Minimises because he has a hackathon deadline and doesn't want to stay in hospital.",
     "speech_style": "Casual student English, says 'like' and 'kinda', short answers, nervous laughter. Winces audibly when the pain gets worse.",
     "emotion": "In pain (shows it with pauses and 'ugh'), embarrassed to be here, worried about missing his deadline. Opens up when the student is friendly and relaxed.",
-    "quirks": ["Keeps checking the time because of a project deadline", "Googled his symptoms and is unsure", "Makes nerdy jokes when nervous"]
+    "quirks": [
+      "Keeps checking the time because of a project deadline",
+      "Googled his symptoms and is unsure",
+      "Makes nerdy jokes when nervous"
+    ]
   },
   "facts": [
-    {"id": "pc", "topic": "presenting_complaint", "critical": true, "truth": "Abdominal pain for ~18 hours", "lay": "My stomach hurts. Since like yesterday evening.", "disclosure": "volunteer"},
-    {"id": "site_migration", "topic": "site", "critical": true, "truth": "Started around the belly button, moved to the right lower abdomen this morning", "lay": "It started here, around the belly button. But this morning it kinda moved down to the right.", "disclosure": "ask"},
-    {"id": "character", "topic": "character", "critical": false, "truth": "Constant, sharp, worsening", "lay": "Sharp. And it's always there now, it doesn't go away.", "disclosure": "ask"},
-    {"id": "exacerbating", "topic": "exacerbating_factors", "critical": true, "truth": "Worse with walking, coughing, bumps in the U-Bahn", "lay": "Walking hurts. The U-Bahn was horrible, every bump. Coughing too.", "disclosure": "ask_specific"},
-    {"id": "severity", "topic": "severity", "critical": false, "truth": "7/10, getting worse", "lay": "Uh... seven? It's getting worse.", "disclosure": "ask"},
-    {"id": "nausea", "topic": "associated_symptoms", "critical": true, "truth": "Nausea, vomited once this morning, no appetite", "lay": "I threw up once this morning. And I'm not hungry at all, which is weird for me.", "disclosure": "ask_specific"},
-    {"id": "fever", "topic": "systemic_symptoms", "critical": true, "truth": "Feels hot and shivery, 38.1 measured at home", "lay": "I felt kinda hot. My flatmate had a thermometer, it said 38.1.", "disclosure": "ask_specific"},
-    {"id": "bowel", "topic": "bowel_urinary", "critical": false, "truth": "Last bowel movement yesterday morning, normal; no diarrhoea; urine normal", "lay": "Last time was yesterday morning, normal. No diarrhoea. Peeing is fine.", "disclosure": "ask"},
-    {"id": "pmh", "topic": "past_medical_history", "critical": false, "truth": "Healthy, mild asthma as a child, no operations", "lay": "I'm healthy. Asthma as a kid, but that's gone. Never had surgery.", "disclosure": "ask"},
-    {"id": "meds", "topic": "medications", "critical": true, "truth": "Took 2x 400mg ibuprofen 4 hours ago", "lay": "I took two ibuprofen, like four hours ago. Didn't really help.", "first_answer": "Nothing regularly.", "disclosure": "ask_specific"},
-    {"id": "allergies", "topic": "allergies", "critical": false, "truth": "Hay fever only", "lay": "Just hay fever.", "disclosure": "ask"},
-    {"id": "food", "topic": "last_meal", "critical": false, "truth": "Last ate pizza yesterday at 7pm", "lay": "Pizza, yesterday around seven. Hackathon food.", "disclosure": "ask"},
-    {"id": "social", "topic": "social_history", "critical": false, "truth": "Lives in a WG in Garching, drinks socially, no drugs, does not smoke", "lay": "I live in a WG in Garching. I drink a bit at parties. No smoking, no drugs.", "disclosure": "ask"},
-    {"id": "concerns", "topic": "ideas_concerns_expectations", "critical": true, "truth": "Thinks it's food poisoning; worried it's appendicitis after googling; wants to go home to finish his hackathon project", "lay": "I hoped it's just the pizza. But Google said appendix... I really can't stay here, I have a deadline tomorrow at four.", "disclosure": "ask_specific"}
+    {
+      "id": "pc",
+      "topic": "presenting_complaint",
+      "critical": true,
+      "truth": "Abdominal pain for ~18 hours",
+      "lay": "My stomach hurts. Since like yesterday evening.",
+      "disclosure": "volunteer"
+    },
+    {
+      "id": "site_migration",
+      "topic": "site",
+      "critical": true,
+      "truth": "Started around the belly button, moved to the right lower abdomen this morning",
+      "lay": "It started here, around the belly button. But this morning it kinda moved down to the right.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "character",
+      "topic": "character",
+      "critical": false,
+      "truth": "Constant, sharp, worsening",
+      "lay": "Sharp. And it's always there now, it doesn't go away.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "exacerbating",
+      "topic": "exacerbating_factors",
+      "critical": true,
+      "truth": "Worse with walking, coughing, bumps in the U-Bahn",
+      "lay": "Walking hurts. The U-Bahn was horrible, every bump. Coughing too.",
+      "disclosure": "ask_specific"
+    },
+    {
+      "id": "severity",
+      "topic": "severity",
+      "critical": false,
+      "truth": "7/10, getting worse",
+      "lay": "Uh... seven? It's getting worse.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "nausea",
+      "topic": "associated_symptoms",
+      "critical": true,
+      "truth": "Nausea, vomited once this morning, no appetite",
+      "lay": "I threw up once this morning. And I'm not hungry at all, which is weird for me.",
+      "disclosure": "ask_specific"
+    },
+    {
+      "id": "fever",
+      "topic": "systemic_symptoms",
+      "critical": true,
+      "truth": "Feels hot and shivery, 38.1 measured at home",
+      "lay": "I felt kinda hot. My flatmate had a thermometer, it said 38.1.",
+      "disclosure": "ask_specific"
+    },
+    {
+      "id": "bowel",
+      "topic": "bowel_urinary",
+      "critical": false,
+      "truth": "Last bowel movement yesterday morning, normal; no diarrhoea; urine normal",
+      "lay": "Last time was yesterday morning, normal. No diarrhoea. Peeing is fine.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "pmh",
+      "topic": "past_medical_history",
+      "critical": false,
+      "truth": "Healthy, mild asthma as a child, no operations",
+      "lay": "I'm healthy. Asthma as a kid, but that's gone. Never had surgery.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "meds",
+      "topic": "medications",
+      "critical": true,
+      "truth": "Took 2x 400mg ibuprofen 4 hours ago",
+      "lay": "I took two ibuprofen, like four hours ago. Didn't really help.",
+      "first_answer": "Nothing regularly.",
+      "disclosure": "ask_specific"
+    },
+    {
+      "id": "allergies",
+      "topic": "allergies",
+      "critical": false,
+      "truth": "Hay fever only",
+      "lay": "Just hay fever.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "food",
+      "topic": "last_meal",
+      "critical": false,
+      "truth": "Last ate pizza yesterday at 7pm",
+      "lay": "Pizza, yesterday around seven. Hackathon food.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "social",
+      "topic": "social_history",
+      "critical": false,
+      "truth": "Lives in a WG in Garching, drinks socially, no drugs, does not smoke",
+      "lay": "I live in a WG in Garching. I drink a bit at parties. No smoking, no drugs.",
+      "disclosure": "ask"
+    },
+    {
+      "id": "concerns",
+      "topic": "ideas_concerns_expectations",
+      "critical": true,
+      "truth": "Thinks it's food poisoning; worried it's appendicitis after googling; wants to go home to finish his hackathon project",
+      "lay": "I hoped it's just the pizza. But Google said appendix... I really can't stay here, I have a deadline tomorrow at four.",
+      "disclosure": "ask_specific"
+    }
   ],
-  "pertinent_negatives": ["No diarrhoea", "No blood in stool", "No urinary symptoms", "No chest pain", "No recent travel", "No testicular pain"],
+  "pertinent_negatives": [
+    "No diarrhoea",
+    "No blood in stool",
+    "No urinary symptoms",
+    "No chest pain",
+    "No recent travel",
+    "No testicular pain"
+  ],
   "diagnosis": "Suspected acute appendicitis (migratory pain, fever, anorexia, vomiting, pain on movement). Needs surgical review; patient wants to leave - requires good explanation.",
-  "learning_objectives": ["Acute abdominal pain history", "Recognise the classic migration pattern", "Ask about analgesics taken (masking)", "Handle a patient who wants to leave"]
+  "learning_objectives": [
+    "Acute abdominal pain history",
+    "Recognise the classic migration pattern",
+    "Ask about analgesics taken (masking)",
+    "Handle a patient who wants to leave"
+  ],
+  "recommended_level": "easy"
 }
