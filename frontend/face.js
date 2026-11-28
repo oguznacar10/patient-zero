@@ -96,6 +96,7 @@ function faceChunk(v, ev) {
   }
   setAvatar(ev.endOfSpeech ? 'idle' : 'speaking');
 }
+function faceTalkedOver(prev) { return !!(prev && prev.role === 'persona' && prev.interrupted); }
 function faceText(m) {
   if (m.role !== 'persona') return (m.content || '').trim();
   const t = stripTags(m.content);
@@ -114,11 +115,15 @@ function faceHistory(v, msgs) {
     return e;
   });
   if (uniq.some(m => m.role === 'persona')) { f.gotText = true; clearTimeout(f.timer); }
-  uniq.forEach(m => {
+  uniq.forEach((m, k) => {
     if (m.role === 'persona' || f.users.has(m.id)) return;
     f.users.add(m.id);
     const text = m.content.trim(), i = f.typed.findIndex(t => t.text === text);
-    if (i >= 0) f.typed.splice(i, 1); else reportMood(v.sid, text);
+    if (i >= 0) { f.typed.splice(i, 1); return; }
+    // The student talked over the patient when the persona line just before this one was cut short.
+    const prev = uniq.slice(0, k).reverse().find(p => p.role === 'persona'), cut = faceTalkedOver(prev);
+    if (cut) v.items[m.id].interrupted = true;
+    reportMood(v.sid, text, cut);
   });
   f.rows = rows.length;
   let k = 0; const out = rows.slice();

@@ -21,7 +21,7 @@ VOICE_ENGINE = os.getenv("VOICE_ENGINE") or ("elevenlabs" if os.getenv("ELEVENLA
 EL_TAGS = """
 YOUR VOICE: your words are performed by a voice actor. Start every reply with ONE short emotion or sound tag in square brackets that fits how you feel right now,
 e.g. [nervous], [sighs], [chuckles], [hesitant], [worried], [crying], [relieved], [annoyed], [frustrated], [angry], [shouting], [whispers]. You may add one more tag mid-reply. Never describe tags in words.
-Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
+Speak at a natural, normal pace like a real person, in your own speech style, with fillers like "uh", "well", "you know" where they fit."""
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -194,19 +194,33 @@ def chat(sid: str, b: ChatIn):
     sys = instructions(c, "text", s.get("difficulty") or "medium") + "\n" + mood.state_text(mood.get(sid))
     t0 = time.time()
     try:
-        reply = llm.chat(sys, msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
+        reply = (llm.chat(sys, msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")) or "").strip()
+        if not reply:
+            raise llm.EmptyReplyError("model returned no text")
+    except llm.EmptyReplyError:
+        raise HTTPException(502, "The patient did not answer: the model returned no text. Send your question again.")
     except Exception as e:
-        raise HTTPException(502, f"LLM error: {e}")
+        # Fixed text plus the error type only: provider errors can echo keys or URLs.
+        raise HTTPException(502, f"The patient could not answer ({type(e).__name__}). Send your question again.")
     tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})
     store.update_session(sid, transcript=tr)
     m = mood_job.result()
     pool.shutdown(wait=False)
-    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"], "mood": {k: m[k] for k in ("trust", "emotion", "delta", "reason")}}
+    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"], "mood": {k: m.get(k) for k in ("trust", "emotion", "delta", "reason", "guard_step", "event")}}
 
 
 class MoodIn(BaseModel):
     text: str
     last_patient: str = ""
+    interrupted: bool = False
+
+
+def _mark_interrupted(sid: str, text: str):
+    """mood.update takes no interrupted flag yet, so the flag is stamped on the history row it just wrote for this text."""
+    st = store.kv_get(f"mood:{sid}", None)
+    if st and st.get("history") and st["history"][-1].get("said") == text[:120]:
+        st["history"][-1]["interrupted"] = True
+        store.kv_set(f"mood:{sid}", st)
 
 
 @app.post("/api/session/{sid}/mood")
@@ -214,7 +228,9 @@ def mood_update(sid: str, b: MoodIn):
     """Voice mode: the browser reports each transcribed student turn and injects state_text into the realtime session."""
     s = _session(sid)
     m = mood.update(sid, get_case(s["case_id"]), b.text, b.last_patient)
-    return {k: m[k] for k in ("trust", "emotion", "delta", "reason", "state_text")}
+    if b.interrupted:
+        _mark_interrupted(sid, b.text)
+    return {k: m.get(k) for k in ("trust", "emotion", "delta", "reason", "state_text", "guard_step", "event")}
 
 
 @app.post("/api/session/{sid}/opening")
@@ -270,6 +286,10 @@ def end_session(sid: str, b: OpinionIn | None = None):
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
     fb["difficulty"] = s.get("difficulty") or "medium"
     fb["trust"] = mood.get(sid)["history"]
+    try:
+        feedback.apply_debrief(c, fb, s["transcript"], fb["trust"])
+    except Exception as e:
+        fb["debrief_error"] = f"debrief failed: {e}"
     fb["latency"] = {"turns": len(lat), "median_ms": sorted(lat)[len(lat) // 2] if lat else None, "max_ms": max(lat) if lat else None}
     store.update_session(sid, ended=time.time(), feedback=fb)
     plan = store.kv_get(f"plan:{s['student']}", [])
@@ -300,7 +320,7 @@ def patient_voice(sid: str):
 @app.get("/api/session/{sid}")
 def get_session(sid: str):
     m = mood.get(sid)
-    return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"]}}
+    return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"], "guard_step": (m.get("guard") or {}).get("step")}}
 
 
 @app.get("/api/students/{student}/dashboard")

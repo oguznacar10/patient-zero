@@ -180,8 +180,10 @@ async function startSession(caseId, mode, difficulty) {
 /* ---------------- Interview room ---------------- */
 let V = null; // voice state
 let T = [];   // transcript
+let COACH = false; // presenter view: live meter, guard step and last event
 async function viewRoom(sid) {
   const mode = sessionStorage.mode || 'text';
+  COACH = coachOn(location.search); const meter = COACH ? '' : ' hidden';
   const [cases, sess] = await Promise.all([api('/api/cases'), api('/api/session/' + sid).catch(() => ({}))]);
   const c = cases.find(x => x.id === (sess.case_id || sessionStorage.caseId)) || {}; window.ROOM_CASE = c;
   T = [];
@@ -190,8 +192,8 @@ async function viewRoom(sid) {
       ${card(`<div class="flex flex-col items-center text-center">
         <div class="relative">
           <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 border-8 flex items-center justify-center text-6xl transition-all duration-700">${c.avatar || '🧑'}</div>
-          <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition" title="how the patient feels"></div>
-          <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500"></div>
+          <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition${meter}" title="how the patient feels"></div>
+          <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500${meter}"></div>
         </div>
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
         <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
@@ -201,9 +203,10 @@ async function viewRoom(sid) {
           <div class="mt-2 font-semibold">Their diagnosis: ${esc(c.referral.prior_diagnosis)}</div>
           <div class="mt-1 text-amber-800">Your job: take the history and give your second opinion. Were they right?</div></div>` : ''}
         ${c.student_brief ? `<div class="w-full mt-3 text-left text-xs bg-amber-100 text-amber-800 rounded-lg p-2"><b>Your brief:</b> ${esc(c.student_brief)}</div>` : ''}
-        <div class="w-full mt-4 text-left"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
+        <div class="w-full mt-4 text-left${meter}"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
           <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div id="trustBar" class="h-2.5 rounded-full transition-all duration-700" style="width:0"></div></div>
-          <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div></div>
+          <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div>
+          <div id="coachLine" class="text-xs text-amber-500 mt-1"></div></div>
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
         ${mode === 'voice' ? `<div class="mt-3 flex items-center gap-2"><span class="text-sm font-medium">Mic</span>
@@ -244,10 +247,13 @@ const EMO = {calm: ['😌', 'calm'], anxious: ['😟', 'anxious'], scared: ['�
 const trustColor = t => t < 35 ? '#f43f5e' : t < 65 ? '#f59e0b' : '#10b981';
 function setMood(m) {
   if (!m || !$('#trustBar')) return;
+  $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
+  // Without the presenter switch the student reads the patient, so nothing below is drawn.
+  if (!COACH) return;
   const col = trustColor(m.trust);
   $('#trustBar').style.width = m.trust + '%'; $('#trustBar').style.background = col; $('#trustVal').textContent = m.trust + '/100';
   $('#avatar').style.borderColor = col;
-  $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
+  if (m.guard_step) $('#coachLine').textContent = coachText(m);
   const [icon, label] = EMO[m.emotion] || ['🙂', m.emotion]; $('#emo').textContent = icon;
   $('#emoLabel').textContent = `feels ${label}` + (m.trust < 35 ? ' · holding back' : m.trust >= 65 ? ' · opening up' : '');
   if (m.delta) {
@@ -256,10 +262,10 @@ function setMood(m) {
     t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 2500);
   }
 }
-async function reportMood(sid, text) {
+async function reportMood(sid, text, interrupted) {
   const last = [...T].reverse().find(t => t.role === 'patient' && t.text);
   try {
-    const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : ''})});
+    const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : '', interrupted: !!interrupted})});
     setMood(m); faceContext(m.state_text);
     if (V && V.dc && V.dc.readyState === 'open')
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: m.state_text}]}}));
@@ -348,6 +354,7 @@ function onRealtime(ev) {
       renderLog(); speakEL(e, e.raw); break; }
     case 'input_audio_buffer.speech_started':
       if (V.engine === 'elevenlabs') {
+        if (!V.audio.paused || V.saying) V.cutNext = true;
         if (!V.audio.paused) { V.audio.pause(); cutReply(V.playing, V.audio.currentTime); }
         if (V.saying) cutReply(V.saying, 0);
         V.mute = true; rtSend({type: 'response.cancel'}, true);
@@ -358,7 +365,7 @@ function onRealtime(ev) {
     case 'input_audio_buffer.committed': V.mute = false; entry(ev.item_id, 'user'); renderLog(); break;
     case 'conversation.item.input_audio_transcription.completed': {
       const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog();
-      if (e.text) reportMood(V.sid, e.text); break; }
+      if (e.text) { if (V.cutNext) { e.interrupted = true; V.cutNext = false; } reportMood(V.sid, e.text, e.interrupted); } break; }
     case 'output_audio_buffer.started': case 'response.output_audio.delta': {
       if (V.tStop) { const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
         const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`; }
@@ -432,7 +439,7 @@ async function stopVoice() {
   if (face) await stopFace(face);
 }
 async function saveTranscript(sid) {
-  const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms}) => ({role, text, ts, latency_ms}));
+  const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms, interrupted}) => ({role, text, ts, latency_ms, ...(interrupted ? {interrupted: true} : {})}));
   await api(`/api/session/${sid}/transcript`, {method: 'PUT', body: JSON.stringify({transcript: tr})});
 }
 function askOpinion(sid) {
@@ -519,8 +526,9 @@ async function viewFeedback(sid) {
   const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication', de_escalation: 'De-escalation',
     setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
-      <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>
+      <span>${x.elicited ? '✅' : x.door ? '🚪' : (x.critical ? '❌' : '⚪')}</span>
       <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
+      ${x.door ? '<div class="text-xs text-slate-500">The patient raised this at the door. It does not count as found.</div>' : ''}
       ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
   const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
   const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
@@ -543,10 +551,11 @@ async function viewFeedback(sid) {
         <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
     ${reflectBlock}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
-      ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
+      ${card(`<div class="font-semibold mb-2">Do better next time</div>${todo ? `<ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>` : '<div class="text-sm text-slate-500">Nothing open from this interview.</div>'}
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/plan">See plan</a></div>`)}
       ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2" title="${esc((f.skill_comments || {})[k] || '')}"><div class="flex justify-between text-sm"><span>${names[k] || k}</span><span>${v}/5</span></div>${bar(v)}</div>`).join('')}`)}
     </div>
+    ${debriefCards(f)}
     ${fold('💡 Replay: moments you could have followed up', cueCard(s, f))}
     ${fold('📈 How the patient\'s trust changed', trustCard(f))}
     ${fold('🔒 What the patient was hiding', facts)}
@@ -572,6 +581,29 @@ function cueCard(s, f) {
     return bubble + (cue ? `<div class="ml-4 my-1 text-sm border-l-4 border-amber-400 pl-3"><div class="text-amber-600 font-medium">💡 Missed cue: ${esc(cue.missed)}</div><div class="text-slate-600">Try: “${esc(cue.better)}”</div></div>` : '');
   }).join('');
   return `<div class="space-y-2 max-h-[32rem] overflow-auto pr-1">${rows}</div>`;
+}
+// Built at /end from the saved transcript; a cause that blames the student only appears when the mood history recorded one.
+function debriefCards(f) {
+  const d = f.debrief; if (!d) return '';
+  const icon = {full: '✅', cover: '🔒', door: '🚪', none: '⚪'};
+  const q = t => `“${esc(t)}”`;
+  const held = (d.held_back || []).map(r => `<div class="flex gap-2 py-3 border-b last:border-0 text-sm">
+      <span>${icon[r.status] || '⚪'}</span>
+      <div class="flex-1"><div><span class="${r.critical ? 'font-medium' : ''}">${esc(r.truth)}</span>${r.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}</div>
+        <div class="text-xs font-semibold text-slate-500 mt-0.5">${esc(r.label)}</div>
+        ${r.student_before ? `<div class="text-xs text-slate-500 mt-1">You: ${q(r.student_before)}</div>` : ''}
+        ${r.patient_said && r.status !== 'full' ? `<div class="text-xs text-slate-500">${esc(d.name)}: ${q(r.patient_said)}</div>` : ''}
+        ${r.cause ? `<div class="mt-1 ${r.blamed || r.status === 'door' ? 'text-rose-600' : 'text-slate-600'}">${esc(r.cause)}</div>` : ''}
+        ${r.status !== 'full' && r.reason ? `<div class="text-slate-600 mt-1">${esc(r.reason)}</div>` : ''}
+        ${r.try_instead ? `<div class="mt-1 text-emerald-600">${esc(r.try_instead)}</div>` : ''}</div></div>`).join('');
+  const tone = {met: 'text-emerald-600', violated: 'text-rose-600'};
+  const needs = (d.needs || []).map(n => `<div class="flex gap-3 py-2 border-b last:border-0 text-sm">
+      <span class="flex-1">${esc(n.need)}</span><span class="shrink-0 ${tone[n.status] || 'text-slate-500'}">${esc(n.text)}</span></div>`).join('');
+  const rup = (d.ruptures || []).map(l => `<div class="text-sm py-1">${esc(l)}</div>`).join('');
+  const gap = d.unscored ? `<div class="text-xs text-slate-500 mt-2">The live scorer did not answer for ${d.unscored} of ${d.turns} turns. Those turns show no cause.</div>` : '';
+  return (held ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} held back, and why</div>${held}${gap}`, 'mt-5') : '') +
+    (needs || rup ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} needed from you</div>${needs}
+      ${rup ? `<div class="font-semibold mt-4 mb-1">When the talk broke down</div>${rup}` : ''}${held ? '' : gap}`, 'mt-5') : '');
 }
 function trustCard(f) {
   const h = f.trust || []; if (!h.length) return '';

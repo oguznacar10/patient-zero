@@ -1,4 +1,7 @@
 """Feedback coach: grades a finished interview against the case's ground truth."""
+import math
+import re
+
 from . import llm
 
 SKILLS = ["open_questions", "empathy", "structure", "lay_language", "summarising", "ice"]
@@ -18,6 +21,7 @@ Return JSON:
  "patient_voice": "2-3 sentences spoken BY THE PATIENT in first person and in character (their personality and lay words), telling the student how the conversation felt to them, like a real simulated patient does after an OSCE (e.g. 'When you asked about my drinking so quickly, I felt judged... but when you said it stays between us, I could finally tell you.')",
  "cues": [{"patient_said": "<exact short quote from a PATIENT line>", "missed": "<the cue the student did not follow up>", "better": "<a better question the student could have asked>"}]
 }
+missed_red_flags and improvements must agree with "facts": never list a finding as missed, not recognised or not explored when you marked its fact elicited. This is a history-taking station: judge what the student asked and what the patient said, never a physical examination the student could not do.
 cues: up to 4 verbal or emotional cues (hints, emotions, worries, vague answers) that the student did NOT follow up. Quote the patient exactly.
 Skills: open_questions = starts open, uses open questions before closed; empathy = acknowledges feelings; structure = logical flow (e.g. SOCRATES, PMH, meds, FH, SH); lay_language = avoids jargon; summarising = summarises back to the patient; ice = explores ideas, concerns, expectations."""
 
@@ -164,3 +168,286 @@ def finalize(case: dict, g: dict) -> dict:
 def empty(case: dict) -> dict:
     return finalize(case, {"facts": [], "skills": {}, "strengths": [], "improvements": ["No conversation recorded."],
                            "summary": "No conversation recorded.", "history": {}})
+
+
+# ---------------- Debrief: what the patient held back, and why (built from the saved transcript, no model call) ----------------
+
+STOP = set("""a an the and or but if so of to in on at by for with from up down out off over under about into than then there here this that these those
+it its is are was were be been being am do does did done have has had having i me my mine you your yours he him his she her hers we us our they them their
+what which who whom when where why how all any both each few more most other some such no nor not only own same too very can will just should now
+oh uh um er ah yeah yes ok okay well like really bit sort kind know mean think thing things get got go going gone one ever also still yet doc doctor
+let lot lots much many way would could might must shall may come came say said tell told see""".split()) - {"down"}
+
+BLAME_EVENTS = {"need_violated", "rupture", "cue_missed"}
+NEUTRAL_CAUSE = "You did not ask a specific question about this."
+STATUS_LABEL = {"full": "Told you in full", "cover": "Gave the cover answer only", "door": "Raised it himself at the door", "none": "Never came up"}
+WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def _tokens(s) -> set:
+    out = set()
+    for w in re.findall(r"[a-z0-9]+(?:'[a-z]+)?", str(s or "").lower()):
+        if "'" in w:
+            base, suf = w.split("'", 1)
+            if suf != "s":
+                continue
+            w = base
+        if len(w) < 3 or w in STOP:
+            continue
+        if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.add(w)
+    return out
+
+
+def _enough(ref: set, line: set, share: float, floor: int) -> bool:
+    if not ref:
+        return False
+    return len(ref & line) >= max(min(floor, len(ref)), math.ceil(share * len(ref)))
+
+
+def _hidden(f: dict) -> bool:
+    return f.get("disclosure") == "ask_specific" and bool(f.get("half_truth") and f.get("first_answer"))
+
+
+def first_name(case: dict) -> str:
+    m = re.search(r'"([^"]+)"', case.get("name", ""))
+    return m.group(1) if m else (case.get("name") or "The patient").split()[0]
+
+
+def _pronoun(case: dict) -> str:
+    return {"male": "he", "female": "she"}.get(case.get("sex"), "they")
+
+
+def _short(s: str, n: int = 90) -> str:
+    s = " ".join(str(s or "").split())
+    return s if len(s) <= n else s[:n].rstrip(" ,.;:") + "..."
+
+
+def _lower_first(s: str) -> str:
+    return s[:1].lower() + s[1:] if s else s
+
+
+def _tiers(f: dict) -> dict:
+    first, half, lay, door = (_tokens(f.get(k)) for k in ("first_answer", "half_truth", "lay", "door_handle"))
+    return {"first": first, "half": (half - first) or half, "full": (lay - first - half) or lay, "door": door}
+
+
+def line_tier(f: dict, text: str, tiers: dict | None = None) -> str | None:
+    """Which answer tier of fact f a patient line matches: door, full, half, cover, or None. Order matters: the door line also
+    names the full fact, so it is checked first."""
+    t = tiers or _tiers(f)
+    line = _tokens(text)
+    if _enough(t["door"], line, 0.5, 2):
+        return "door"
+    if _enough(t["full"], line, 0.4, 2):
+        return "full"
+    if _enough(t["half"], line, 0.5, 1):
+        return "half"
+    if _enough(t["first"], line, 0.6, 1):
+        return "cover"
+    return None
+
+
+def fact_status(f: dict, transcript: list[dict]) -> dict:
+    """Deterministic status of one fact from the saved transcript: full, cover (tier cover or half), door, or none."""
+    t = _tiers(f)
+    rows = [r for r in transcript if r.get("text")]
+    found = {}
+    for i, r in enumerate(rows):
+        if r.get("role") != "patient":
+            continue
+        tier = line_tier(f, r["text"], t)
+        if tier and tier not in found:
+            found[tier] = i
+    door, full = found.get("door"), found.get("full")
+    if door is not None and (full is None or door <= full):
+        status, at = "door", door
+    elif full is not None:
+        status, at = "full", full
+    elif "half" in found or "cover" in found:
+        status, at = "cover", found.get("half", found.get("cover"))
+    else:
+        status, at = "none", None
+    out = {"status": status, "tier": ("half" if "half" in found else "cover") if status == "cover" else status, "at": at,
+           "patient_said": _short(rows[at]["text"]) if at is not None else "", "student_before": "", "student_at": None}
+    if at is not None:
+        prev = next((j for j in range(at - 1, -1, -1) if rows[j].get("role") == "user"), None)
+        if prev is not None:
+            out["student_before"], out["student_at"] = _short(rows[prev]["text"]), prev
+    return out
+
+
+def _turn_rows(transcript: list[dict], history: list[dict]) -> dict:
+    """Map the index of each student line (in the text rows of the transcript) to its mood history row, matched by the text the
+    scorer stored; history rows that match no line are left out."""
+    rows = [r for r in transcript if r.get("text")]
+    users = [i for i, r in enumerate(rows) if r.get("role") == "user"]
+    out, k = {}, 0
+    for j, h in enumerate(history or []):
+        said = " ".join(str(h.get("said") or "").split())
+        for p in range(k, len(users)):
+            if " ".join(rows[users[p]]["text"][:120].split()) == said:
+                out[users[p]] = dict(h, turn=j + 1)
+                k = p + 1
+                break
+    return out
+
+
+def _need_for(case: dict, f: dict, row: dict | None):
+    needs = case.get("needs") or []
+    by_id = {n["id"]: n for n in needs}
+    if row:
+        for nid in row.get("needs_violated") or []:
+            if nid in by_id:
+                return by_id[nid]
+    want = _tokens(f.get("lifted_by")) | _tokens(f.get("barrier"))
+    best = max(needs, key=lambda n: len(want & (_tokens(n.get("need")) | _tokens(n.get("met_by")))), default=None)
+    if best and want & (_tokens(best.get("need")) | _tokens(best.get("met_by"))):
+        return best
+    return None
+
+
+def _cause(case: dict, row: dict) -> str:
+    name, by_id = first_name(case), {n["id"]: n for n in case.get("needs") or []}
+    ev = row.get("event")
+    if row.get("needs_violated") or ev == "need_violated":
+        n = next((by_id[x] for x in row.get("needs_violated") or [] if x in by_id), None)
+        return f"Just before, your line broke what {name} needed: {_lower_first(n['need'])}." if n else f"Just before, your line broke what {name} needed."
+    if ev == "rupture":
+        return "Just before, the talk broke down" + (f" ({row['reason']})." if row.get("reason") else ".")
+    return f"Just before, {name} dropped a hint and you moved on."
+
+
+def held_back(case: dict, transcript: list[dict], history: list[dict], graded: list[dict] | None = None) -> list[dict]:
+    name, he = first_name(case), _pronoun(case)
+    turns = _turn_rows(transcript, history)
+    grader = {g["id"]: g for g in graded or [] if isinstance(g, dict) and g.get("id")}
+    out = []
+    for f in case["facts"]:
+        if not _hidden(f):
+            continue
+        st = fact_status(f, transcript)
+        g = grader.get(f["id"], {})
+        if st["status"] in ("cover", "none") and g.get("elicited"):
+            st.update(status="full", tier="full", source="grader")
+            if g.get("evidence") and not st["student_before"]:
+                st["student_before"] = _short(g["evidence"])
+        row = None
+        if st["status"] == "cover" and st["at"] is not None:
+            for ui in sorted((u for u in turns if u < st["at"]), reverse=True)[:2]:
+                r = turns[ui]
+                if r.get("event") in BLAME_EVENTS or r.get("needs_violated"):
+                    row = r
+                    break
+        if st["status"] == "full":
+            cause = ""
+        elif st["status"] == "door":
+            cause = f"You learned this only because {he} raised it."
+        elif row:
+            cause = _cause(case, row)
+        else:
+            cause = NEUTRAL_CAUSE
+        need = None if st["status"] == "full" else _need_for(case, f, row)
+        reason = f"Why {name} held back: {_lower_first(f.get('barrier', '')).rstrip('.')}." if f.get("barrier") else ""
+        if f.get("lifted_by"):
+            reason += f" What opens it: {_lower_first(f['lifted_by']).rstrip('.')}."
+        out.append({"id": f["id"], "topic": f["topic"], "truth": f["truth"], "critical": f["critical"], "status": st["status"],
+                    "label": STATUS_LABEL[st["status"]].replace("himself", {"she": "herself", "they": "themself"}.get(he, "himself")),
+                    "tier": st["tier"], "patient_said": st["patient_said"], "student_before": st["student_before"],
+                    "reason": reason.strip(), "cause": cause, "blamed": bool(row),
+                    "try_instead": f"Try instead: {name} opens to a doctor who {need['met_by'].rstrip('.')}." if need else "",
+                    "source": st.get("source", "transcript")})
+    return out
+
+
+def needs_report(case: dict, history: list[dict]) -> list[dict]:
+    h = history or []
+    unscored = any(r.get("scored") is not True for r in h)
+    out = []
+    for n in case.get("needs") or []:
+        met = [j + 1 for j, r in enumerate(h) if n["id"] in (r.get("needs_met") or [])]
+        bad = [j + 1 for j, r in enumerate(h) if n["id"] in (r.get("needs_violated") or [])]
+        if met or bad:
+            parts = [(t, f"Met at turn {t}.") for t in met[:1]] + [(t, f"Broken at turn {t}.") for t in bad[:1]]
+            status = "met" if met and (not bad or met[-1] > bad[-1]) else "violated"
+            text = " ".join(p for _, p in sorted(parts))
+        elif unscored or not h:
+            status, text = "not_scored", "Not scored."
+        else:
+            status, text = "none", "Did not come up."
+        out.append({"id": n["id"], "need": n["need"], "status": status, "text": text, "met_turns": met, "violated_turns": bad})
+    return out
+
+
+def _turns_word(n: int) -> str:
+    w = WORDS[n] if n < len(WORDS) else str(n)
+    return f"{w} turn{'s' if n != 1 else ''}"
+
+
+def ruptures(case: dict, history: list[dict]) -> list[str]:
+    he = _pronoun(case).capitalize()
+    obj = {"He": "him", "She": "her"}.get(he, "them")
+    h = history or []
+    lines = []
+    for j, r in enumerate(h):
+        if r.get("rupture") != j + 1:
+            continue
+        what = f"you cut {obj} off" if r.get("interrupted") else (f"you said “{_short(r.get('said'), 70)}”" if r.get("said") else "your line")
+        line = f"{he} closed after {what}."
+        k = next((k for k in range(j + 1, len(h)) if h[k].get("event") == "repair" and h[k].get("rupture") is None), None)
+        line += f" You repaired it {_turns_word(k - j)} later." if k is not None else " It was never repaired."
+        lines.append(line)
+    return lines
+
+
+def debrief(case: dict, transcript: list[dict], history: list[dict], graded: list[dict] | None = None) -> dict:
+    h = history or []
+    unscored = sum(1 for r in h if r.get("scored") is not True)
+    return {"name": first_name(case), "held_back": held_back(case, transcript, h, graded), "needs": needs_report(case, h),
+            "ruptures": ruptures(case, h), "turns": len(h), "unscored": unscored}
+
+
+def _answered(case: dict, fb: dict, transcript: list[dict], d: dict) -> set:
+    door = {r["id"] for r in d["held_back"] if r["status"] == "door"}
+    ids = {r["id"] for r in d["held_back"] if r["status"] == "full"}
+    ids |= {f["id"] for f in fb.get("facts") or [] if f.get("elicited") and f["id"] not in door}
+    for f in case["facts"]:
+        if not _hidden(f) and fact_status(f, transcript)["status"] == "full":
+            ids.add(f["id"])
+    return ids
+
+
+def prune_do_better(case: dict, items: list, answered: set) -> list:
+    """Drop items that only name findings the transcript shows were asked and answered; an item that also names an open finding stays."""
+    text = lambda f: _tokens(f"{f['truth']} {f.get('lay', '')} {f['topic'].replace('_', ' ')}")
+    got = set().union(*[text(f) for f in case["facts"] if f["id"] in answered])
+    rest = set().union(*[text(f) for f in case["facts"] if f["id"] not in answered])
+    only_got, only_rest = got - rest, rest - got
+    keep = []
+    for it in items or []:
+        t = _tokens(it)
+        if t & only_got and not t & only_rest:
+            continue
+        keep.append(it)
+    return keep
+
+
+def apply_debrief(case: dict, fb: dict, transcript: list[dict], history: list[dict]) -> dict:
+    """Adds fb["debrief"]; a fact the patient raised at the door no longer counts as found; do-better lists drop answered findings."""
+    d = debrief(case, transcript, history, fb.get("facts"))
+    fb["debrief"] = d
+    door = {r["id"] for r in d["held_back"] if r["status"] == "door"}
+    facts = fb.get("facts") or []
+    for f in facts:
+        if f["id"] in door:
+            f["elicited"], f["door"] = False, True
+    if facts:
+        crit = [f for f in facts if f["critical"]]
+        fb["coverage"] = round(100 * sum(f["elicited"] for f in facts) / max(1, len(facts)))
+        fb["critical_coverage"] = round(100 * sum(f["elicited"] for f in crit) / max(1, len(crit)))
+    answered = _answered(case, fb, transcript, d)
+    for k in ("missed_red_flags", "improvements"):
+        if fb.get(k):
+            fb[k] = prune_do_better(case, fb[k], answered)
+    return fb
