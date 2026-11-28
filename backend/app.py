@@ -9,11 +9,11 @@ from pathlib import Path
 import httpx
 from fastapi.responses import Response, StreamingResponse
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import mood, tts, agent, casegen, feedback, llm, store
+from . import mood, tts, agent, casegen, feedback, llm, store, face
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -70,7 +70,7 @@ class ProfileIn(BaseModel):
 @app.get("/api/status")
 def status():
     roles = {r: llm.provider(r) for r in llm.ROLE_PREFERENCE}
-    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "voice_engine": VOICE_ENGINE, "realtime_model": REALTIME_MODEL,
+    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")) or face.engine() == "anam", "voice_engine": VOICE_ENGINE, "face": face.engine(), "realtime_model": REALTIME_MODEL,
             "bedrock_model": llm.BEDROCK_MODEL if "bedrock" in roles.values() else None}
 
 
@@ -146,6 +146,14 @@ def realtime_token(sid: str):
         raise HTTPException(502, f"OpenAI realtime error: {r.text[:300]}")
     d = r.json()
     return {"client_secret": d.get("value") or d.get("client_secret", {}).get("value"), "model": REALTIME_MODEL, "engine": VOICE_ENGINE}
+
+
+@app.post("/api/session/{sid}/face")
+def face_token(sid: str):
+    """Mint an Anam session token; the face talks to the ElevenLabs agent itself. 409/429/502 make the page use the voice engine."""
+    s = _session(sid)
+    code, body = face.start(sid, get_case(s["case_id"]), s.get("difficulty") or "medium")
+    return JSONResponse(body, status_code=code)
 
 
 _SAY: dict[str, tuple[str, str]] = {}
