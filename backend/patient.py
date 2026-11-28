@@ -58,10 +58,21 @@ def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> st
     p = c["personality"]
     facts = []
     for f in c["facts"]:
-        line = f"- [{f['topic']}] SAY: \"{f['lay']}\" | RULE: {DISCLOSURE_RULES[f['disclosure']]}"
+        who = f"{c['companion']['name'].upper()} SAYS" if f.get("speaker") == "companion" else "SAY"
+        line = f"- [{f['topic']}] {who}: \"{f['lay']}\" | RULE: {DISCLOSURE_RULES[f['disclosure']]}"
         if f.get("first_answer"):
             line += f" | FIRST ANSWER (before a specific question): \"{f['first_answer']}\""
         facts.append(line)
+    comp = ""
+    if c.get("companion"):
+        m = c["companion"]
+        comp = f"""
+SOMEONE ELSE IN THE ROOM: You also play {m['name']}, {m['role']}. {m['personality']}
+- By default {c['name'].split()[0]} answers. {m['name']} speaks only when the student addresses {m['name']} directly, when the student asks about a fact marked {m['name'].upper()} SAYS, or briefly to help after {c['name'].split()[0]} has tried.
+- Facts marked {m['name'].upper()} SAYS are only known by {m['name']}; {c['name'].split()[0]} cannot report them.
+- If the student talks only to {m['name']} about {c['name'].split()[0]} as if he were not there, {m['name']} answers for him and {c['name'].split()[0]} goes quiet and looks down; he only opens up again when the student talks to him directly.
+- {"Start every part spoken by " + m['name'] + " with the prefix '" + m['name'] + ":'. Lines by " + c['name'].split()[0] + " have no prefix." if mode == "text" else "When " + m['name'] + " speaks, start that part with her name, e.g. '" + m['name'] + " here: ...', and use a slightly different, calmer tone."}
+"""
     voice = ("You are speaking out loud in a live voice conversation. Keep turns short (1-3 sentences), "
              "use natural fillers, pauses and sighs where they fit your emotion. If interrupted, stop and listen."
              if mode == "voice" else
@@ -76,6 +87,7 @@ How you speak: {p['speech_style']}
 Emotion: {p['emotion']}
 Quirks: {'; '.join(p.get('quirks', []))}{chr(10) + "Communication needs (play this respectfully and realistically, never as a caricature): " + c["communication_needs"]["behaviour"] if c.get("communication_needs") else ""}
 
+{comp}
 YOUR MEDICAL STORY (the ONLY facts that exist; say them in your own lay words, close to the SAY text)
 {chr(10).join(facts)}
 
