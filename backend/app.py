@@ -134,6 +134,9 @@ def realtime_token(sid: str):
     if VOICE_ENGINE == "elevenlabs":
         body["session"]["output_modalities"] = ["text"]
         body["session"]["instructions"] += EL_TAGS
+        if c.get("companion"):
+            body["session"]["instructions"] += (f"\nSPEAKER MARKS: start every part spoken by {c['companion']['name']} with '{c['companion']['name']}:' and every part "
+                                                f"spoken by {c['name'].split()[0]} with '{c['name'].split()[0]}:'. The marks are not spoken; they pick the voice. Use only these marks, not 'here:'.")
         del body["session"]["audio"]["output"]
     r = httpx.post("https://api.openai.com/v1/realtime/client_secrets", json=body,
                    headers={"Authorization": f"Bearer {key}"}, timeout=20)

@@ -256,7 +256,7 @@ function entry(itemId, role) {
   if (!V.items[itemId]) { V.items[itemId] = {role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
   return V.items[itemId];
 }
-const stripTags = t => (t || '').replace(/\[[^\]]{1,30}\]\s*/g, '');
+const stripTags = t => (t || '').replace(/\[[^\]]{1,40}\]\s*/g, '').replace(/(\b\w+): \1 here:/g, '$1:').trim();
 function markLatency() {
   if (!V.tStop) return;
   const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
