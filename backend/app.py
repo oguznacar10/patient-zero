@@ -20,7 +20,7 @@ REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
 VOICE_ENGINE = os.getenv("VOICE_ENGINE") or ("elevenlabs" if os.getenv("ELEVENLABS_API_KEY") else "openai")
 EL_TAGS = """
 YOUR VOICE: your words are performed by a voice actor. Start every reply with ONE short emotion or sound tag in square brackets that fits how you feel right now,
-e.g. [nervous], [sighs], [chuckles], [hesitant], [worried], [crying], [relieved], [annoyed], [whispers]. You may add one more tag mid-reply. Never describe tags in words.
+e.g. [nervous], [sighs], [chuckles], [hesitant], [worried], [crying], [relieved], [annoyed], [frustrated], [angry], [shouting], [whispers]. You may add one more tag mid-reply. Never describe tags in words.
 Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -107,7 +107,7 @@ def new_session(b: NewSession):
     if b.difficulty not in LEVELS:
         raise HTTPException(400, f"difficulty must be one of {LEVELS}")
     sid = store.new_session(b.student, b.case_id, b.mode, b.difficulty)
-    mood.init(sid, b.difficulty)
+    mood.init(sid, b.difficulty, get_case(b.case_id).get("start_emotion", "anxious"))
     return {"session_id": sid}
 
 

@@ -7,13 +7,16 @@ import time
 from . import llm, store
 
 START = {"easy": 70, "medium": 55, "hard": 40, "overkill": 25}
-EMOTIONS = ["calm", "anxious", "scared", "annoyed", "sad", "embarrassed", "relieved", "guarded"]
+EMOTIONS = ["calm", "anxious", "scared", "annoyed", "sad", "embarrassed", "relieved", "guarded", "angry"]
 MODEL = os.getenv("MOOD_MODEL", "gpt-4.1-mini")
 
 SYSTEM = f"""You track the emotional state of a simulated patient during a medical interview.
 Given the patient's personality, the current trust in the student (0-100) and emotion, the patient's previous line and the student's latest turn,
 return JSON {{"delta": integer -15..15, "emotion": one of {EMOTIONS}, "reason": "max 5 words, e.g. 'acknowledged her fear', 'used jargon', 'two questions at once'"}}.
 Raise trust for: empathy, acknowledging feelings, explaining why they ask, non-judgemental wording, open questions, checking understanding, introducing themselves, patience.
+Emotion 'angry' when the student is dismissive, judgemental, blames the patient, argues, ignores a complaint or keeps rushing after being asked to slow down
+(an already angry patient stays angry until the anger is acknowledged). An angry patient calms down step by step (angry -> annoyed -> calm) when the student sincerely
+apologises, names the anger without being defensive ("I can see you're really frustrated"), listens, and explains what happens next.
 Lower trust for: jargon, judgemental or blunt wording, several questions at once, ignoring an emotion the patient just expressed, coldness, rushing, talking about the patient instead of to them.
 Plain neutral factual questions: delta 0 to +2. Breaking bad news well (warning shot, plain words, pauses) is GOOD practice: positive delta,
 even though the patient becomes sad or scared because of the news itself. Emotion = how the patient feels right now (after bad news usually scared or sad, not calm). Emotion follows personality and what is being discussed (embarrassing topics can make them embarrassed or guarded)."""
@@ -57,5 +60,8 @@ def state_text(st: dict) -> str:
         band = "You are cautiously neutral: follow your disclosure rules as written."
     else:
         band = "You trust this student: you are warmer and more open; reveal a Hidden fact after one specific question on its topic."
+    if e == "angry":
+        band += (" You are ANGRY: raised voice, sharp short sentences, you may interrupt or challenge the student ('Are you even listening to me?'), "
+                 "no insults or strong swearing. Facts stay true. You calm down only when your anger is acknowledged without defensiveness.")
     return (f"[Patient state update, do not mention it: trust in the student {t}/100, you feel {e}. {band} "
             f"Let feeling '{e}' be clearly audible in HOW you speak (pace, breathing, pitch, hesitations). Never invent facts.]")

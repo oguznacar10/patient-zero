@@ -192,7 +192,7 @@ async function viewRoom(sid) {
     T.push({role: 'patient', text: r.reply}); renderLog();
   }
 }
-const EMO = {calm: ['😌', 'calm'], anxious: ['😟', 'anxious'], scared: ['😨', 'scared'], annoyed: ['😠', 'annoyed'], sad: ['😢', 'sad'],
+const EMO = {calm: ['😌', 'calm'], anxious: ['😟', 'anxious'], scared: ['😨', 'scared'], annoyed: ['😠', 'annoyed'], angry: ['😡', 'angry'], sad: ['😢', 'sad'],
   embarrassed: ['😳', 'embarrassed'], relieved: ['😊', 'relieved'], guarded: ['🤐', 'guarded']};
 const trustColor = t => t < 35 ? '#f43f5e' : t < 65 ? '#f59e0b' : '#10b981';
 function setMood(m) {
@@ -312,7 +312,7 @@ async function endSession(sid) {
 async function viewFeedback(sid) {
   const s = await api(`/api/session/${sid}`);
   const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
-  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication',
+  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication', de_escalation: 'De-escalation',
     setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
       <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>

@@ -33,7 +33,11 @@ strategy = summarises, explains next steps, checks the patient's questions, safe
 
 def skills_for(case: dict) -> list[str]:
     base = SKILLS_BBN if case.get("scenario") == "breaking_bad_news" else SKILLS
-    return base + (["adapted_communication"] if case.get("communication_needs") else [])
+    return base + (["adapted_communication"] if case.get("communication_needs") else []) + case.get("extra_skills", [])
+
+
+EXTRA = {"de_escalation": "de_escalation = acknowledges the anger early and sincerely, apologises for the wait/experience without blaming colleagues or being defensive, "
+                          "does not argue, stays calm, explains what happens next, and then still refocuses on the medical problem and its red flags."}
 
 
 def grade(case: dict, transcript: list[dict]) -> dict:
@@ -44,6 +48,8 @@ def grade(case: dict, transcript: list[dict]) -> dict:
     needs = case.get("communication_needs")
     sys = SYSTEM + (BBN if case.get("scenario") == "breaking_bad_news" else "") + (f"\nThis patient has communication needs ({needs['label']}): {needs['behaviour']}\n"
                     f"Also grade \"adapted_communication\" 0-5 (with a skill_comment): {needs['good_practice']}" if needs else "")
+    for k in case.get("extra_skills", []):
+        sys += f"\nAlso grade \"{k}\" 0-5 (with a skill_comment): {EXTRA.get(k, k)}"
     user = f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n\nTRANSCRIPT:\n{convo}"
     try:
         g = llm.chat_json(sys, [{"role": "user", "content": user}], max_tokens=3000, prov=llm.provider("feedback"))
