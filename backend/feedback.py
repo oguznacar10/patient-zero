@@ -26,7 +26,7 @@ def grade(case: dict, transcript: list[dict]) -> dict:
         return empty(case)
     user = f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n\nTRANSCRIPT:\n{convo}"
     try:
-        g = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=3000)
+        g = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=3000, prov=llm.provider("feedback"))
     except Exception as e:
         return empty(case) | {"error": f"grading failed: {e}"}
     return finalize(case, g)

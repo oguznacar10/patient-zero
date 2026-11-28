@@ -52,7 +52,7 @@ def validate(c: dict) -> list[str]:
 def generate(brief: str, author: str = "teacher") -> dict:
     last_err = None
     for _ in range(2):
-        c = llm.chat_json(SYSTEM, [{"role": "user", "content": f"Brief: {brief}"}], max_tokens=4000)
+        c = llm.chat_json(SYSTEM, [{"role": "user", "content": f"Brief: {brief}"}], max_tokens=4000, prov=llm.provider("casegen"))
         errs = validate(c)
         if not errs:
             break

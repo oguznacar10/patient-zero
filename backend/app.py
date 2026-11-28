@@ -57,8 +57,9 @@ class ProfileIn(BaseModel):
 
 @app.get("/api/status")
 def status():
-    return {"llm_provider": llm.provider(), "voice": bool(os.getenv("OPENAI_API_KEY")), "realtime_model": REALTIME_MODEL,
-            "bedrock_model": llm.BEDROCK_MODEL if llm.provider() == "bedrock" else None}
+    roles = {r: llm.provider(r) for r in llm.ROLE_PREFERENCE}
+    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "realtime_model": REALTIME_MODEL,
+            "bedrock_model": llm.BEDROCK_MODEL if "bedrock" in roles.values() else None}
 
 
 @app.get("/api/usage")
@@ -135,7 +136,7 @@ def chat(sid: str, b: ChatIn):
         msgs.insert(0, {"role": "user", "content": "(The student enters the room.)"})
     t0 = time.time()
     try:
-        reply = llm.chat(instructions(c, "text"), msgs, max_tokens=250, temperature=0.8).strip()
+        reply = llm.chat(instructions(c, "text"), msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
     except Exception as e:
         raise HTTPException(502, f"LLM error: {e}")
     tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})

@@ -9,7 +9,20 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5")
 
 
-def provider() -> str:
+ROLE_PREFERENCE = {"patient": "openai", "feedback": "openai", "agent": "bedrock", "casegen": "bedrock"}
+
+
+def provider(role: str | None = None) -> str:
+    """Patient realism is best on OpenAI (Avelios key); the autonomous coach runs on Bedrock (Reply)."""
+    if role:
+        p = os.getenv(f"LLM_PROVIDER_{role.upper()}")
+        if p:
+            return p
+        pref = ROLE_PREFERENCE.get(role)
+        if pref == "openai" and os.getenv("OPENAI_API_KEY"):
+            return "openai"
+        if pref == "bedrock" and (os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("AWS_PROFILE")):
+            return "bedrock"
     p = os.getenv("LLM_PROVIDER")
     if p:
         return p
@@ -70,7 +83,7 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
     """messages: [{"role": "user"|"assistant", "content": str}]"""
     prov = prov or provider()
     if prov == "bedrock":
-        msgs = [{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages]
+        msgs = [{"role": m["role"], "content": [{"text": (m["content"] or "").strip() or "..."}]} for m in messages]
         r = _bedrock().converse(
             modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
             inferenceConfig=_inf(max_tokens, temperature),

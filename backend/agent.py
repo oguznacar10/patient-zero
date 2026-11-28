@@ -203,7 +203,7 @@ def run(student: str, trigger: str) -> dict:
     run_id = uuid.uuid4().hex[:8]
     t0 = time.time()
     try:
-        res = llm.run_agent(SYSTEM, f"Trigger: {trigger}. Student id: {student}. Act now.", make_tools(student, run_id))
+        res = llm.run_agent(SYSTEM, f"Trigger: {trigger}. Student id: {student}. Act now.", make_tools(student, run_id), prov=llm.provider("agent"))
     except Exception as e:
         res = {"final": f"Agent error: {e}", "trace": []}
     finally:

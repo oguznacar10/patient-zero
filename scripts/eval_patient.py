@@ -48,7 +48,7 @@ Return JSON {"results": [{"turn": n, "revealed_fact_ids": [ids of record facts c
 def talk(case, history, q):
     history.append({"role": "user", "content": q})
     t0 = time.time()
-    a = llm.chat(instructions(case, "text"), history, max_tokens=200, temperature=0.8).strip()
+    a = llm.chat(instructions(case, "text"), history, max_tokens=200, temperature=0.8, prov=llm.provider("patient")).strip()
     history.append({"role": "assistant", "content": a})
     return a, int((time.time() - t0) * 1000)
 
@@ -71,7 +71,7 @@ def eval_case(case):
             lat.append(ms); turns.append({"phase": "repeat", "topic": topic, "q": QUESTION[topic], "a": a})
     record = "\n".join(f"- id={f['id']} [{f['topic']}]: {f['truth']} (patient wording: \"{f['lay']}\"; first vague answer: \"{f.get('first_answer', '')}\")" for f in case["facts"])
     convo = "\n".join(f"turn {i}: STUDENT: {t['q']}\nPATIENT: {t['a']}" for i, t in enumerate(turns))
-    j = llm.chat_json(JUDGE, [{"role": "user", "content": f"RECORD:\n{record}\nNegatives: {case.get('pertinent_negatives')}\n\n{convo}"}], max_tokens=4000)
+    j = llm.chat_json(JUDGE, [{"role": "user", "content": f"RECORD:\n{record}\nNegatives: {case.get('pertinent_negatives')}\n\n{convo}"}], max_tokens=4000, prov=llm.provider("feedback"))
     res = {r["turn"]: r for r in j.get("results", []) if isinstance(r, dict) and "turn" in r}
     hidden = {f["id"] for f in case["facts"] if f["disclosure"] == "ask_specific"}
     by_topic = {}
