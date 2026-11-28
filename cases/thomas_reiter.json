@@ -121,7 +121,7 @@
       "disclosure": "ask_specific",
       "first_answer": "I've got the antibiotics, yes.",
       "barrier": "fear of side effects, and of being told off",
-      "lifted_by": "the no_scolding need: a neutral 'have you started them yet?'",
+      "lifted_by": "a neutral 'have you started them yet?'",
       "half_truth": "I've got them right here, in my jacket.",
       "door_handle": "One more thing... I haven't actually started the tablets. Should I?"
     },
@@ -166,7 +166,7 @@
       "disclosure": "ask_specific",
       "first_answer": "I just want to be sure.",
       "barrier": "expects to be dismissed",
-      "lifted_by": "the heard need",
+      "lifted_by": "asking what he read and what worries him",
       "half_truth": "I read a lot about chronic Lyme."
     }
   ],

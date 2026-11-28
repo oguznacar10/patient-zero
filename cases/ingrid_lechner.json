@@ -39,7 +39,7 @@
       "violated_by": "several questions at once, or jargon"
     }
   ],
-  "cue": "I don't always trust tablets, you know. I've read so much about them.",
+  "cue": "I'm not sure about tablets, you know. I've read so much about them.",
   "closed_style": "MORE words, LESS that matters: talks faster, reads from the list, quotes what she read, asks questions back, only cover answers. Never short or curt",
   "guard_lines": {
     "close": "Fine. I'll just read you my list then.",
@@ -228,7 +228,7 @@
       "first_answer": "I just want to know it's nothing. You'll tell me it's nothing, won't you?",
       "disclosure": "ask_specific",
       "barrier": "afraid of being dismissed as a nervous woman",
-      "lifted_by": "the reassure need, then asking what worries her most",
+      "lifted_by": "a clear reassurance that her heart gets checked, then asking what worries her most",
       "half_truth": "I live alone, you see. That's what worries me."
     }
   ],

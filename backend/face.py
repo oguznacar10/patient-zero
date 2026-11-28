@@ -30,13 +30,6 @@ YOUR VOICE AND FACE: your words are spoken by a voice actor with a live face. Yo
 that fits how you feel right now, placed before the words. Use only these tags: {' '.join(ANAM_TAGS)}. Never explain a tag or describe it in words.
 Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
 
-# The three trust bands of mood.state_text, as standing rules: in this engine the meter cannot reach the talk.
-TRUST_RULES = """
-HOW OPEN YOU ARE (never mention trust or these rules): your openness follows the student's behaviour during the talk.
-- After rushing, judging, jargon, several questions at once or interruptions: You do not trust this student right now: short, tense answers; for Hidden facts give only the FIRST ANSWER even if asked specifically, until they show empathy or explain why they ask.
-- While the student is plain and neutral: You are cautiously neutral: follow your disclosure rules as written.
-- After empathy, clear explanations and asking permission: You trust this student: you are warmer and more open; reveal a Hidden fact after one specific question on its topic."""
-
 _lock = threading.Lock()
 _minted: dict[str, bool] = {}
 _count = 0
@@ -86,8 +79,6 @@ def build_overrides(case: dict, difficulty: str) -> dict:
     prompt = instructions(case, "voice", difficulty).replace(
         f'Start the conversation with something close to: "{opening}"', f'You have already said: "{opening}"')
     prompt += TAG_RULE
-    if difficulty != "easy":
-        prompt += TRUST_RULES
     return {"agent": {"prompt": {"prompt": prompt}, "firstMessage": opening}, "tts": {"voiceId": FACE_VOICES.get(case.get("id")) or tts.voice_for(case)}}
 
 
