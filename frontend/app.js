@@ -35,7 +35,6 @@ function logo(size) {
 }
 async function viewHome() {
   const intro = !window._introDone; window._introDone = true;
-  const title = [...'Patient Zero'].map((ch, i) => `<span class="lg-ch" style="animation-delay:${1.3 + i * 0.07}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
   const keys = Object.keys(LEVELS);
   const [cases, d] = await Promise.all([api('/api/cases'), api(`/api/students/${STUDENT}/dashboard`).catch(() => null)]);
   const next = d && d.plan.find(p => !p.done);
@@ -43,7 +42,7 @@ async function viewHome() {
   const seg = (m, label) => `<button onclick="MODE=localStorage.mode='${m}';viewHome()" class="px-4 py-1.5 rounded-full text-sm ${MODE === m ? 'bg-white shadow font-semibold' : 'text-slate-500'}" ${m === 'voice' && !voiceOk ? 'disabled' : ''}>${label}</button>`;
   $('#view').innerHTML = `<div class="glow"></div><div class="min-h-[70vh] flex flex-col items-center justify-center text-center ${intro ? 'intro' : ''}">
     <div class="mb-4">${logo(84)}</div>
-    <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">${title}</h1>
+    <h1 class="wordmark text-5xl md:text-7xl pb-2">Patient Zero</h1>
     <div class="lg-fade" style="animation-delay:2.3s">
     <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p></div>
     <div class="w-full max-w-md mt-10 lg-fade" style="animation-delay:2.5s">
