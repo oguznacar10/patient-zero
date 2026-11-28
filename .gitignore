@@ -4,3 +4,5 @@ __pycache__/
 data/vip.db
 data/cases_generated/
 *.pyc
+data/usage.jsonl
+data/eval.json
