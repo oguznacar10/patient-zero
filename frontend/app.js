@@ -167,7 +167,7 @@ async function viewPatients() {
       ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
       <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
     <div class="grid md:grid-cols-3 gap-5">${cases.map(c => card(`
-      <div class="text-4xl mb-2">${c.avatar || '🧑'}</div>
+      <div class="w-16 h-16 rounded-full bg-sky-100 overflow-hidden mb-2">${faceSVG(c, 'calm')}</div>
       <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
       <div class="text-sm mt-2 line-clamp-2 text-slate-600" title="${esc(c.setting)}">${esc(c.setting)}</div>
@@ -189,16 +189,17 @@ async function startSession(caseId, mode, difficulty) {
 
 /* ---------------- Interview room ---------------- */
 let V = null; // voice state
+let ROOM_CASE = null;
 let T = [];   // transcript
 async function viewRoom(sid) {
   const mode = sessionStorage.mode || 'text';
-  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {};
+  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {}; ROOM_CASE = c;
   T = [];
   $('#view').innerHTML = `
     <div class="grid md:grid-cols-3 gap-5">
       ${card(`<div class="flex flex-col items-center text-center">
         <div class="relative">
-          <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 border-8 flex items-center justify-center text-6xl transition-all duration-700">${c.avatar || '🧑'}</div>
+          <div id="avatar" class="w-44 h-44 rounded-full bg-sky-100 border-8 overflow-hidden transition-all duration-700">${faceSVG(c, c.start_emotion || 'anxious')}</div>
           <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition" title="how the patient feels"></div>
           <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500"></div>
         </div>
@@ -229,7 +230,8 @@ async function viewRoom(sid) {
     }
     T.push({role: 'user', text: m}); renderLog(); setAvatar('thinking');
     try { const r = await api(`/api/session/${sid}/chat`, {method: 'POST', body: JSON.stringify({message: m})});
-      T.push({role: 'patient', text: r.reply}); $('#lat').textContent = `response ${r.latency_ms} ms`; if (r.mood) setMood(r.mood); }
+      T.push({role: 'patient', text: r.reply}); $('#lat').textContent = `response ${r.latency_ms} ms`; if (r.mood) setMood(r.mood);
+      $('#avatar').classList.add('talking'); setTimeout(() => $('#avatar')?.classList.remove('talking'), Math.min(6000, 60 * r.reply.length)); }
     catch (err) { T.push({role: 'system', text: err.message}); }
     setAvatar('idle'); renderLog();
   };
@@ -250,6 +252,7 @@ function setMood(m) {
   $('#avatar').style.borderColor = col;
   $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
   const [icon, label] = EMO[m.emotion] || ['🙂', m.emotion]; $('#emo').textContent = icon;
+  if (ROOM_CASE && $('#avatar').dataset.emo !== m.emotion) { $('#avatar').dataset.emo = m.emotion; $('#avatar').innerHTML = faceSVG(ROOM_CASE, m.emotion); }
   $('#emoLabel').textContent = `feels ${label}` + (m.trust < 35 ? ' · holding back' : m.trust >= 65 ? ' · opening up' : '');
   if (m.delta) {
     const t = $('#toast'); t.textContent = `${m.delta > 0 ? '+' : ''}${m.delta} ${m.reason || ''}`;
@@ -275,7 +278,7 @@ function renderLog() {
 }
 function setAvatar(s) {
   const a = $('#avatar'); if (!a) return;
-  a.classList.toggle('pulse', s === 'speaking'); a.classList.toggle('listen', s === 'listening');
+  a.classList.toggle('pulse', s === 'speaking'); a.classList.toggle('listen', s === 'listening'); a.classList.toggle('talking', s === 'speaking');
   a.style.opacity = s === 'thinking' ? .6 : 1;
   const st = $('#vstate'); if (st && V) st.textContent = {speaking: 'Patient is speaking…', listening: 'Listening…', thinking: 'Thinking…', idle: 'Your turn – just speak'}[s] || '';
 }
@@ -368,13 +371,14 @@ async function viewFeedback(sid) {
       ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
   const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
   const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
-  const avatar = (await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑';
+  const fc = (await api('/api/cases')).find(x => x.id === s.case_id) || {};
+  const avatar = `<div class="w-20 h-20 rounded-full bg-sky-100 overflow-hidden shrink-0">${faceSVG(fc, (s.mood || {}).emotion || 'calm')}</div>`;
   const todo = [...(f.missed_red_flags || []).slice(0, 2).map(x => `<li class="text-rose-600">${esc(x)}</li>`), ...(f.improvements || []).slice(0, 2).map(x => `<li>${esc(x)}</li>`)].join('');
   $('#view').innerHTML = `
     ${card(`<div class="flex flex-wrap gap-6 items-center">
       <div class="text-center w-36"><div class="text-6xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
         <div class="text-sm text-slate-500">key facts found</div><div class="mt-1">${levelBadge(f.difficulty)}</div></div>
-      <div class="flex-1 min-w-[260px]">${f.patient_voice ? `<div class="flex gap-3"><div class="text-4xl">${avatar}</div><div><p class="italic text-lg">“${esc(f.patient_voice)}”</p>
+      <div class="flex-1 min-w-[260px]">${f.patient_voice ? `<div class="flex gap-4">${avatar}<div><p class="italic text-lg">“${esc(f.patient_voice)}”</p>
         <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
       ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
