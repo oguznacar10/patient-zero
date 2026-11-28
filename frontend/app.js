@@ -53,7 +53,19 @@ async function viewDashboard() {
         agent_run: `Agent woke up (${esc(p.trigger)})`}[e.kind] || e.kind;
       return `<div class="flex gap-3 py-2 border-b last:border-0 text-sm"><span>${icon[e.kind] || '•'}</span><div class="flex-1">${txt}</div><span class="text-xs text-slate-400">${t}</span></div>`;
     }).join('') || '<div class="text-sm text-slate-400">No activity yet.</div>';
-    $('#view').innerHTML = `
+    const next = d.plan.find(p => !p.done);
+    const step = (n, icon, t, sub) => `<div class="flex items-start gap-3"><div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg shrink-0">${icon}</div><div><div class="font-semibold">${n}. ${t}</div><div class="text-sm text-sky-100">${sub}</div></div></div>`;
+    const hero = `<div class="rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-700 text-white p-6 mb-5 shadow">
+      <div class="flex flex-wrap items-start gap-6">
+        <div class="flex-1 min-w-[260px]"><div class="text-sm uppercase tracking-wide text-sky-200">Patient Zero</div>
+          <h1 class="text-2xl md:text-3xl font-bold mt-1">A patient to practise on at 11 pm.<br>A coach that plans your practice for you.</h1>
+          <div class="mt-4 flex flex-wrap gap-2"><a href="#/patients" class="bg-white text-sky-700 font-semibold rounded-lg px-4 py-2">Start an interview</a>
+          ${next ? `<button onclick="startSession('${next.case_id}','${STATUS.voice ? 'voice' : 'text'}','${next.difficulty || 'medium'}')" class="bg-white/15 hover:bg-white/25 rounded-lg px-4 py-2">Next booked: ${esc(next.case_name)} · ${fmtTime(next.start)}</button>` : ''}</div></div>
+        <div class="grid gap-3 min-w-[260px]">${step(1, '🎙️', 'Talk to a patient', 'Voice, real personality, hides facts until you ask')}
+          ${step(2, '📋', 'Get feedback', 'What you found, missed, and how you communicated')}
+          ${step(3, '🤖', 'Your coach acts', 'Picks or creates your next patient and books it in your calendar')}</div>
+      </div></div>`;
+    $('#view').innerHTML = hero + `
       <div class="grid md:grid-cols-3 gap-5">
         ${card(`<div class="text-sm text-slate-500">OSCE exam</div><div class="text-3xl font-bold">${days} days</div>
           <div class="text-sm text-slate-500 mb-3">${d.profile.exam_date} · ${d.stats.sessions_done} interviews done</div>
