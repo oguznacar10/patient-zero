@@ -15,7 +15,8 @@ Given the patient's personality, the current trust in the student (0-100) and em
 return JSON {{"delta": integer -15..15, "emotion": one of {EMOTIONS}, "reason": "max 5 words, e.g. 'acknowledged her fear', 'used jargon', 'two questions at once'"}}.
 Raise trust for: empathy, acknowledging feelings, explaining why they ask, non-judgemental wording, open questions, checking understanding, introducing themselves, patience.
 Lower trust for: jargon, judgemental or blunt wording, several questions at once, ignoring an emotion the patient just expressed, coldness, rushing, talking about the patient instead of to them.
-Plain neutral factual questions: delta 0 to +2. Emotion follows personality and what is being discussed (embarrassing topics can make them embarrassed or guarded)."""
+Plain neutral factual questions: delta 0 to +2. Breaking bad news well (warning shot, plain words, pauses) is GOOD practice: positive delta,
+even though the patient becomes sad or scared because of the news itself. Emotion = how the patient feels right now (after bad news usually scared or sad, not calm). Emotion follows personality and what is being discussed (embarrassing topics can make them embarrassed or guarded)."""
 
 
 def init(sid: str, difficulty: str, emotion: str = "anxious") -> dict:

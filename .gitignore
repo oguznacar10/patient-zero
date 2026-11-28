@@ -7,3 +7,4 @@ data/cases_generated/
 data/usage.jsonl
 data/eval.json
 data/eval_*.json
+data/tts/

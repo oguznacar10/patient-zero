@@ -50,7 +50,8 @@ def public_case(c: dict) -> dict:
     return {k: c.get(k) for k in ("id", "name", "age", "sex", "occupation", "avatar", "setting", "voice", "generated")} | {
         "personality": c["personality"]["summary"], "learning_objectives": c.get("learning_objectives", []),
         "recommended_level": c.get("recommended_level", "medium"),
-        "communication_needs": (c.get("communication_needs") or {}).get("label")}
+        "communication_needs": (c.get("communication_needs") or {}).get("label"),
+        "scenario": c.get("scenario", "history"), "student_brief": c.get("student_brief")}
 
 
 def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> str:
@@ -63,6 +64,17 @@ def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> st
         if f.get("first_answer"):
             line += f" | FIRST ANSWER (before a specific question): \"{f['first_answer']}\""
         facts.append(line)
+    bbn = ""
+    if c.get("scenario") == "breaking_bad_news":
+        n = c["bad_news"]
+        bbn = f"""
+SCENARIO: BREAKING BAD NEWS. You came to hear the result of a test. You do NOT know the result yet. {n['expectation']}
+The result the doctor will tell you (react to it, never say it before the doctor does): {n['result']}
+How you react once you hear it: {n['reactions']}
+How it is delivered changes everything: if the doctor first asks what you already know, gives a warning shot ("I'm afraid the results are not what we hoped") and pauses, you can follow.
+If it is blunt, too fast or full of medical words, you go into shock: you stop taking things in, go silent or ask them to repeat, and later remember nothing of the plan.
+If the doctor moves on to treatment while you are still upset, you cannot listen ("Sorry... what?"). Only once your emotion has been acknowledged and there was some silence can you ask your questions, ONE at a time over several turns, never all at once: {'; '.join(n['questions'])}.
+"""
     comp = ""
     if c.get("companion"):
         m = c["companion"]
@@ -87,7 +99,7 @@ How you speak: {p['speech_style']}
 Emotion: {p['emotion']}
 Quirks: {'; '.join(p.get('quirks', []))}{chr(10) + "Communication needs (play this respectfully and realistically, never as a caricature): " + c["communication_needs"]["behaviour"] if c.get("communication_needs") else ""}
 
-{comp}
+{comp}{bbn}
 YOUR MEDICAL STORY (the ONLY facts that exist; say them in your own lay words, close to the SAY text)
 {chr(10).join(facts)}
 

@@ -14,9 +14,26 @@ Return JSON:
  "strengths": ["..."], "improvements": ["... concrete, actionable ..."],
  "missed_red_flags": ["..."],
  "history": {"presenting_complaint": "", "history_of_presenting_complaint": "", "past_medical_history": "", "medications": "", "allergies": "", "family_history": "", "social_history": "", "ice": "", "working_diagnosis": "what a student should suspect from what was elicited"},
- "summary": "2 sentences, encouraging but honest"
+ "summary": "2 sentences, encouraging but honest",
+ "patient_voice": "2-3 sentences spoken BY THE PATIENT in first person and in character (their personality and lay words), telling the student how the conversation felt to them, like a real simulated patient does after an OSCE (e.g. 'When you asked about my drinking so quickly, I felt judged... but when you said it stays between us, I could finally tell you.')",
+ "cues": [{"patient_said": "<exact short quote from a PATIENT line>", "missed": "<the cue the student did not follow up>", "better": "<a better question the student could have asked>"}]
 }
+cues: up to 4 verbal or emotional cues (hints, emotions, worries, vague answers) that the student did NOT follow up. Quote the patient exactly.
 Skills: open_questions = starts open, uses open questions before closed; empathy = acknowledges feelings; structure = logical flow (e.g. SOCRATES, PMH, meds, FH, SH); lay_language = avoids jargon; summarising = summarises back to the patient; ice = explores ideas, concerns, expectations."""
+
+
+SKILLS_BBN = ["setting", "perception", "invitation", "knowledge", "emotions", "strategy"]
+BBN = """
+This is a BREAKING BAD NEWS station. Grade the SPIKES protocol instead of the history skills, each 0-5, in "skills" and "skill_comments":
+setting = introduces themselves, privacy, sits down, asks who should be present; perception = asks what the patient already knows/thinks before telling;
+invitation = asks how much the patient wants to know; knowledge = warning shot, then clear lay words in small chunks, no jargon, pauses, checks understanding;
+emotions = notices, names and validates emotions, allows silence, does not rush to treatment while the patient is upset;
+strategy = summarises, explains next steps, checks the patient's questions, safety-nets and arranges follow-up/support. Facts are what the student should explore about the patient."""
+
+
+def skills_for(case: dict) -> list[str]:
+    base = SKILLS_BBN if case.get("scenario") == "breaking_bad_news" else SKILLS
+    return base + (["adapted_communication"] if case.get("communication_needs") else [])
 
 
 def grade(case: dict, transcript: list[dict]) -> dict:
@@ -25,7 +42,7 @@ def grade(case: dict, transcript: list[dict]) -> dict:
     if not convo.strip():
         return empty(case)
     needs = case.get("communication_needs")
-    sys = SYSTEM + (f"\nThis patient has communication needs ({needs['label']}): {needs['behaviour']}\n"
+    sys = SYSTEM + (BBN if case.get("scenario") == "breaking_bad_news" else "") + (f"\nThis patient has communication needs ({needs['label']}): {needs['behaviour']}\n"
                     f"Also grade \"adapted_communication\" 0-5 (with a skill_comment): {needs['good_practice']}" if needs else "")
     user = f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n\nTRANSCRIPT:\n{convo}"
     try:
@@ -47,7 +64,7 @@ def finalize(case: dict, g: dict) -> dict:
     g["coverage"] = round(100 * sum(f["elicited"] for f in facts) / max(1, len(facts)))
     g["critical_coverage"] = round(100 * sum(f["elicited"] for f in crit) / max(1, len(crit)))
     skills = g.get("skills") or {}
-    keys = SKILLS + (["adapted_communication"] if case.get("communication_needs") else [])
+    keys = skills_for(case)
     g["skills"] = {s: max(0, min(5, int(skills.get(s, 0) or 0))) for s in keys}
     g["diagnosis"] = case["diagnosis"]
     return g

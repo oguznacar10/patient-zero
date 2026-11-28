@@ -123,6 +123,7 @@ async function viewPatients() {
       <div class="text-sm mt-2">${esc(c.setting)}</div>
       <div class="text-xs text-slate-500 mt-2 italic">${esc(c.personality)}</div>
       <div class="mt-2 flex gap-1 items-center"><span class="text-xs text-slate-400">designed for</span> ${levelBadge(c.recommended_level)}
+      ${c.scenario === 'breaking_bad_news' ? '<span class="inline-block text-xs bg-rose-50 text-rose-700 rounded-full px-2 py-0.5">breaking bad news</span>' : ''}
       ${c.communication_needs ? `<span class="inline-block text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">${esc(c.communication_needs)}</span>` : ''}
       ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>
       <div class="flex gap-2 mt-4">
@@ -155,6 +156,7 @@ async function viewRoom(sid) {
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
         <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
         <div class="text-sm mt-2">${esc(c.setting)}</div>
+        ${c.student_brief ? `<div class="w-full mt-3 text-left text-xs bg-amber-100 text-amber-800 rounded-lg p-2"><b>Your brief:</b> ${esc(c.student_brief)}</div>` : ''}
         <div class="w-full mt-4 text-left"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
           <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div id="trustBar" class="h-2.5 rounded-full transition-all duration-700" style="width:0"></div></div>
           <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div></div>
@@ -290,7 +292,8 @@ async function endSession(sid) {
 async function viewFeedback(sid) {
   const s = await api(`/api/session/${sid}`);
   const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
-  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication'};
+  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication',
+    setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
       <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>
       <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
@@ -304,7 +307,11 @@ async function viewFeedback(sid) {
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach agent is already planning your next sessions. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
       ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${names[k]}</span><span>${v}/5</span></div>${bar(v)}<div class="text-xs text-slate-500 mt-0.5">${esc((f.skill_comments || {})[k] || '')}</div></div>`).join('')}`, 'md:col-span-2')}
     </div>
+    ${f.patient_voice ? `<div class="mt-5">${card(`<div class="flex items-start gap-4"><div class="text-5xl">${(await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑'}</div>
+      <div class="flex-1"><div class="font-semibold">What the patient would tell you</div><p class="mt-1 italic text-lg">“${esc(f.patient_voice)}”</p>
+      <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>`)}</div>` : ''}
     ${trustCard(f)}
+    ${cueCard(s, f)}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
       ${card(`<div class="font-semibold mb-2">What the patient was hiding</div>${facts}`)}
       <div class="space-y-5">
@@ -317,6 +324,23 @@ async function viewFeedback(sid) {
     </div>`;
 }
 
+async function playPV(sid, btn) {
+  btn.disabled = true; btn.textContent = 'Loading voice…';
+  const a = new Audio(`/api/session/${sid}/patient_voice.mp3`);
+  a.onplaying = () => btn.textContent = '🔊 Playing…'; a.onended = () => { btn.disabled = false; btn.textContent = '▶ Hear it again'; };
+  a.onerror = () => { btn.disabled = false; btn.textContent = 'Voice unavailable'; }; a.play();
+}
+function cueCard(s, f) {
+  const cues = f.cues || []; if (!cues.length) return '';
+  const norm = x => (x || '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
+  const rows = s.transcript.filter(t => t.text).map(t => {
+    const cue = t.role === 'patient' && cues.find(c => c.patient_said && norm(t.text).includes(norm(c.patient_said).slice(0, 40)));
+    const bubble = `<div class="flex ${t.role === 'user' ? 'justify-end' : ''}"><div class="max-w-[80%] rounded-2xl px-3 py-2 text-sm ${t.role === 'user' ? 'bg-sky-600 text-white' : 'bg-slate-100'} ${cue ? 'ring-2 ring-amber-400' : ''}">${esc(t.text)}</div></div>`;
+    return bubble + (cue ? `<div class="ml-4 my-1 text-sm border-l-4 border-amber-400 pl-3"><div class="text-amber-600 font-medium">💡 Missed cue: ${esc(cue.missed)}</div><div class="text-slate-600">Try: “${esc(cue.better)}”</div></div>` : '');
+  }).join('');
+  return `<div class="mt-5">${card(`<div class="font-semibold mb-1">Replay: cues you could have followed</div><div class="text-xs text-slate-500 mb-3">${cues.length} moments where the patient gave you a hint.</div>
+    <div class="space-y-2 max-h-[32rem] overflow-auto pr-1">${rows}</div>`)}</div>`;
+}
 function trustCard(f) {
   const h = f.trust || []; if (!h.length) return '';
   const start = h[0].trust - h[0].delta, pts = [start, ...h.map(x => x.trust)];

@@ -6,12 +6,13 @@ import time
 from pathlib import Path
 
 import httpx
+from fastapi.responses import Response
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import mood, agent, casegen, feedback, llm, store
+from . import mood, tts, agent, casegen, feedback, llm, store
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -206,6 +207,19 @@ def end_session(sid: str):
                                                    "critical_coverage": fb["critical_coverage"], "difficulty": fb["difficulty"]})
     agent.run_async(s["student"], f"student finished an interview with {c['name']} on {fb['difficulty']} ({fb['critical_coverage']}% critical facts)")
     return fb
+
+
+@app.get("/api/session/{sid}/patient_voice.mp3")
+def patient_voice(sid: str):
+    s = _session(sid)
+    text = (s.get("feedback") or {}).get("patient_voice")
+    if not text:
+        raise HTTPException(404, "no patient feedback")
+    try:
+        audio, src = tts.speak(f"pv_{sid}", text, get_case(s["case_id"]), mood.get(sid)["emotion"])
+    except Exception as e:
+        raise HTTPException(502, f"TTS error: {e}")
+    return Response(audio, media_type="audio/mpeg", headers={"X-TTS": src})
 
 
 @app.get("/api/session/{sid}")
