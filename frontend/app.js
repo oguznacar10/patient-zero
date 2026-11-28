@@ -35,7 +35,7 @@ async function viewHome() {
   const next = d && d.plan.find(p => !p.done);
   const voiceOk = STATUS.voice; if (!voiceOk) MODE = 'text';
   const seg = (m, label) => `<button onclick="MODE=localStorage.mode='${m}';viewHome()" class="px-4 py-1.5 rounded-full text-sm ${MODE === m ? 'bg-white shadow font-semibold' : 'text-slate-500'}" ${m === 'voice' && !voiceOk ? 'disabled' : ''}>${label}</button>`;
-  $('#view').innerHTML = `<div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
+  $('#view').innerHTML = `<div class="glow"></div><div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
     <div class="text-6xl mb-3">🩺</div>
     <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">Patient Zero</h1>
     <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p>
