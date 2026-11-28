@@ -140,3 +140,13 @@ def test_no_secret_in_errors(env):
         code, body = face.start(f"e{i}", c, "medium", http)
         assert code == 502 and set(body) == {"reason"}
         assert not any(s in body["reason"] for s in secrets), body
+
+
+def test_same_disease_second_patient():
+    cases = load_cases()
+    c, gerd = cases["ingrid_lechner"], cases["gerd_brandl"]
+    assert c["diagnosis"] == gerd["diagnosis"]
+    assert face.avatar_for(c) == "c98240cb-78df-4ddf-a042-000ffa1821e6"
+    assert face.FACE_VOICES["ingrid_lechner"] == face.INGRID_LECHNER_VOICE
+    assert {f["id"] for f in gerd["facts"]} <= {f["id"] for f in c["facts"]}
+    assert set(gerd["pertinent_negatives"]) <= set(c["pertinent_negatives"])

@@ -18,7 +18,7 @@ MAX_MINTS = 40
 AVATARS = {"felix_schroeder": "97abdc6a-24df-4f31-ba4b-666a5093d513", "gerd_brandl": "a335638e-1077-458d-84f1-05870805a531",
            "helga_wimmer": "aebb5261-8746-4fad-a107-edaebd6b109f", "jonas_becker": "2ddfd600-7cfe-4b81-8c61-bea762f9b3b0",
            "markus_vogel": "9f13a9a3-b1e7-4791-b026-3b5f233adca9", "monika_seidl": "b2ffda71-0362-4ab4-b944-d7d7829eecd0",
-           "thomas_reiter": "ea4568ec-6757-4847-a3c8-bf27c97cb65b"}
+           "thomas_reiter": "ea4568ec-6757-4847-a3c8-bf27c97cb65b", "ingrid_lechner": "c98240cb-78df-4ddf-a042-000ffa1821e6"}
 
 # Only these tags become face cues on Anam; any other bracket text would be spoken or shown.
 ANAM_TAGS = ["[excited]", "[happily]", "[cheerfully]", "[elated]", "[laugh]", "[laughs]", "[laughing]", "[chuckles]", "[giggles]",
@@ -65,6 +65,9 @@ def max_seconds() -> int:
         return 170
 
 
+# Placeholder: Helga's voice (Carol) until a voice is picked by ear for Ingrid; swap this one line.
+INGRID_LECHNER_VOICE = "5u41aNhyCU6hXOcjPPv0"
+
 # Voices picked by ear for the live face (full ElevenLabs model); other cases keep tts.voice_for.
 FACE_VOICES = {
     "felix_schroeder": "wWWn96OtTHu1sn8SRGEr",  # Hale v3 - Expressive
@@ -74,6 +77,7 @@ FACE_VOICES = {
     "markus_vogel": "c6SfcYrb2t09NHXiT80T",  # Jarnathan - warm, confident, versatile
     "monika_seidl": "dMyQqiVXTU80dDl2eNK8",  # Eryn - Natural, Conversational
     "thomas_reiter": "7EzWGsX10sAS4c9m9cPf",  # Jack John - Natural
+    "ingrid_lechner": INGRID_LECHNER_VOICE,
 }
 
 
