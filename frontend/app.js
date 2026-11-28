@@ -15,6 +15,7 @@ const fmtTime = iso => new Date(iso).toLocaleString([], {weekday: 'short', day: 
 window.addEventListener('hashchange', route);
 init();
 async function init() {
+  $('#hdrLogo').innerHTML = logo(28);
   STATUS = await api('/api/status');
   $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
   route();
@@ -29,27 +30,34 @@ function route() {
 
 /* ---------------- Home: title, difficulty, start ---------------- */
 let MODE = localStorage.mode || 'voice';
+function logo(size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 56 56" aria-hidden="true"><circle class="lg-ring" cx="28" cy="28" r="22" fill="none" stroke="#38bdf8" stroke-width="5" transform="rotate(-90 28 28)"/><path class="lg-beat" d="M8 29h11l4-9 6 17 5-12 3 4h11" fill="none" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
 async function viewHome() {
+  const intro = !window._introDone; window._introDone = true;
+  const title = [...'Patient Zero'].map((ch, i) => `<span class="lg-ch" style="animation-delay:${1.3 + i * 0.07}s">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
   const keys = Object.keys(LEVELS);
   const [cases, d] = await Promise.all([api('/api/cases'), api(`/api/students/${STUDENT}/dashboard`).catch(() => null)]);
   const next = d && d.plan.find(p => !p.done);
   const voiceOk = STATUS.voice; if (!voiceOk) MODE = 'text';
   const seg = (m, label) => `<button onclick="MODE=localStorage.mode='${m}';viewHome()" class="px-4 py-1.5 rounded-full text-sm ${MODE === m ? 'bg-white shadow font-semibold' : 'text-slate-500'}" ${m === 'voice' && !voiceOk ? 'disabled' : ''}>${label}</button>`;
-  $('#view').innerHTML = `<div class="glow"></div><div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
-    <div class="text-6xl mb-3">🩺</div>
-    <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">Patient Zero</h1>
-    <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p>
-    <div class="w-full max-w-md mt-10">
+  $('#view').innerHTML = `<div class="glow"></div><div class="min-h-[70vh] flex flex-col items-center justify-center text-center ${intro ? 'intro' : ''}">
+    <div class="mb-4">${logo(84)}</div>
+    <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">${title}</h1>
+    <div class="lg-fade" style="animation-delay:2.3s">
+    <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p></div>
+    <div class="w-full max-w-md mt-10 lg-fade" style="animation-delay:2.5s">
       <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
       <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
       <div class="mt-3 font-semibold text-lg" id="lvlName">${LEVELS[LEVEL][0]}</div>
       <div class="text-sm text-slate-500 h-5" id="lvlDesc">${LEVELS[LEVEL][2]}</div>
     </div>
+    <div class="lg-fade flex flex-col items-center" style="animation-delay:2.6s">
     <button onclick="startHome()" class="mt-8 bg-sky-600 hover:bg-sky-700 text-white text-xl font-semibold rounded-2xl px-14 py-4 shadow-lg">Start</button>
     <div class="mt-4 inline-flex bg-slate-100 rounded-full p-1">${seg('voice', '🎙️ Voice')}${seg('text', '⌨️ Text')}</div>
     <a href="#/patients" class="mt-4 text-sm text-sky-600">or choose a patient</a>
     ${next ? `<a href="#/plan" class="mt-10 text-sm text-slate-500 hover:text-sky-600">🤖 Your coach booked: <b>${esc(next.case_name.replace(/ ".*?"/, ''))}</b>, ${fmtTime(next.start)}</a>` : ''}
-  </div>`;
+  </div></div>`;
   window._homeCases = cases;
 }
 function startHome() {

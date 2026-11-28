@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patient Zero – Virtual Interview Patient</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='22' fill='none' stroke='%2338bdf8' stroke-width='5'/%3E%3Cpath d='M8 29h11l4-9 6 17 5-12 3 4h11' fill='none' stroke='%23f8fafc' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   body{font-family:Inter,system-ui,sans-serif}
@@ -18,6 +19,16 @@
   html.dark .glow{background:radial-gradient(ellipse 70% 100% at 50% 100%,rgba(125,211,252,.95),rgba(56,189,248,.6) 30%,rgba(37,99,235,.3) 55%,rgba(37,99,235,0) 80%)}
   @keyframes rise{from{opacity:0;transform:translateY(40%)}to{opacity:1;transform:translateY(0)}}
   @keyframes breathe{0%,100%{opacity:1}50%{opacity:.8}}
+  .lg-ring{stroke-dasharray:140;stroke-dashoffset:0}
+  .lg-beat{stroke-dasharray:80;stroke-dashoffset:0}
+  .intro .lg-ring{animation:draw140 .9s ease-out both}
+  .intro .lg-beat{animation:draw80 .8s ease-in-out .7s both}
+  .intro .lg-ch{opacity:0;display:inline-block;animation:ink .35s ease-out both}
+  .intro .lg-fade{animation:fadeup .6s ease-out both}
+  @keyframes draw140{from{stroke-dashoffset:140}}
+  @keyframes draw80{from{stroke-dashoffset:80}}
+  @keyframes ink{from{opacity:0;transform:translateY(6px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+  @keyframes fadeup{from{opacity:0;transform:translateY(10px)}}
   html.dark{color-scheme:dark}
   html.dark body{background:#0b1220;color:#e2e8f0}
   html.dark .bg-white{background-color:#111a2e}
@@ -47,7 +58,7 @@
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 <header class="bg-white border-b sticky top-0 z-10">
   <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-6">
-    <a href="#/" class="flex items-center gap-2 font-bold text-lg"><span class="text-2xl">🩺</span>Patient Zero</a>
+    <a href="#/" class="flex items-center gap-2 font-bold text-lg"><span id="hdrLogo"></span>Patient Zero</a>
     <div class="hidden" id="status"></div>
     <nav class="ml-auto flex gap-4 text-sm text-slate-500">
       <a href="#/plan" class="hover:text-sky-600">My plan</a>
@@ -57,6 +68,6 @@
   </div>
 </header>
 <main id="view" class="max-w-6xl mx-auto px-4 py-6"></main>
-<script src="/static/app.js?v=20261128c"></script>
+<script src="/static/app.js?v=20261128d"></script>
 </body>
 </html>
