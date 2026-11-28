@@ -17,7 +17,7 @@ init();
 async function init() {
   $('#hdrLogo').innerHTML = logo(28);
   STATUS = await api('/api/status');
-  $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
+  $('#status').innerHTML = `${STATUS.face === 'anam' ? 'Live face: <b>Anam</b> · ' : ''}Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
   route();
 }
 function route() {
@@ -220,6 +220,7 @@ async function viewRoom(sid) {
   $('#chatForm').onsubmit = async e => {
     e.preventDefault();
     const m = $('#msg').value.trim(); if (!m) return; $('#msg').value = '';
+    if (faceSend(m)) return;
     if (V && V.dc && V.dc.readyState === 'open') {
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'user', content: [{type: 'input_text', text: m}]}}));
       V.mute = false; V.dc.send(JSON.stringify({type: 'response.create'}));
@@ -259,7 +260,7 @@ async function reportMood(sid, text) {
   const last = [...T].reverse().find(t => t.role === 'patient' && t.text);
   try {
     const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : ''})});
-    setMood(m);
+    setMood(m); faceContext(m.state_text);
     if (V && V.dc && V.dc.readyState === 'open')
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: m.state_text}]}}));
   } catch (e) {}
@@ -277,7 +278,8 @@ function setAvatar(s) {
   a.style.opacity = s === 'thinking' ? .6 : 1;
   const st = $('#vstate'); if (st && V) st.textContent = {speaking: 'Patient is speaking…', listening: 'Listening…', thinking: 'Thinking…', idle: 'Your turn – just speak'}[s] || '';
 }
-async function startVoice(sid) {
+async function startVoice(sid, noFace) {
+  if (!noFace && await startFace(sid)) return;
   const tok = await api(`/api/session/${sid}/realtime`, {method: 'POST'});
   V = {sid, lat: [], items: {}, engine: tok.engine || 'openai', talkMode: talkMode(localStorage.talkMode), held: {ptr: false, key: false}, talking: false, muted: false};
   V.pc = new RTCPeerConnection();
@@ -420,10 +422,12 @@ function unbindTalk(on) {
   const t = on.btn; if (t) { t.removeEventListener('pointerdown', on.down); t.removeEventListener('contextmenu', on.menu); ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(n => t.removeEventListener(n, on.up)); }
   if (prevOn === on) prevOn = null;
 }
-function stopVoice() {
+async function stopVoice() {
   if (!V) return; clearInterval(V.saver); unbindTalk();
+  const face = V.face;
   try { V.mic.getTracks().forEach(t => t.stop()); V.pc.close(); } catch (e) {}
   V = null;
+  if (face) await stopFace(face);
 }
 async function saveTranscript(sid) {
   const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms}) => ({role, text, ts, latency_ms}));
@@ -450,7 +454,7 @@ function submitOpinion(sid) {
   $('#opModal').remove(); endSession(sid, op);
 }
 async function endSession(sid, opinion) {
-  if (V) { await saveTranscript(sid); stopVoice(); }
+  if (V) { await saveTranscript(sid); await stopVoice(); }
   $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
   await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(opinion || {})});
   location.hash = `#/feedback/${sid}`;
