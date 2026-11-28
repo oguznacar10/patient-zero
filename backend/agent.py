@@ -12,6 +12,9 @@ import urllib.request
 import uuid
 
 from . import casegen, llm, store
+
+os.environ.setdefault("TZ", "Europe/Berlin")
+time.tzset()
 from .patient import load_cases, public_case
 
 SKILL_NAMES = {"open_questions": "Open questions", "empathy": "Empathy", "structure": "Structure",
@@ -152,6 +155,8 @@ def make_tools(student: str, run_id: str) -> dict:
         if case_id not in cases:
             return {"error": f"unknown case {case_id}"}
         a = dt.datetime.fromisoformat(start)
+        if a < dt.datetime.now():
+            return {"error": f"{start} is in the past; pick a slot from find_free_slots"}
         plan = store.kv_get(f"plan:{student}", [])
         for b in plan:
             x = dt.datetime.fromisoformat(b["start"])
