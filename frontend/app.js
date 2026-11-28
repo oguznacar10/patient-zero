@@ -219,7 +219,7 @@ async function viewRoom(sid) {
     const m = $('#msg').value.trim(); if (!m) return; $('#msg').value = '';
     if (V && V.dc && V.dc.readyState === 'open') {
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'user', content: [{type: 'input_text', text: m}]}}));
-      V.dc.send(JSON.stringify({type: 'response.create'}));
+      V.mute = false; V.dc.send(JSON.stringify({type: 'response.create'}));
       T.push({role: 'user', text: m, ts: Date.now() / 1000}); V.tStop = performance.now(); renderLog(); reportMood(sid, m); return;
     }
     T.push({role: 'user', text: m}); renderLog(); setAvatar('thinking');
@@ -296,7 +296,7 @@ async function startVoice(sid) {
   V.saver = setInterval(() => saveTranscript(sid), 4000);
 }
 function entry(itemId, role) {
-  if (!V.items[itemId]) { V.items[itemId] = {role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
+  if (!V.items[itemId]) { V.items[itemId] = {id: itemId, role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
   return V.items[itemId];
 }
 const stripTags = t => (t || '').replace(/\[[^\]]{1,40}\]\s*/g, '').replace(/(\b\w+): \1 here:/g, '$1:').trim();
@@ -306,30 +306,50 @@ function markLatency() {
   const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`;
 }
 async function speakEL(e, text) {
+  V.saying = e;
   const r = await api(`/api/session/${V.sid}/say`, {method: 'POST', body: JSON.stringify({text})});
-  if (!V) return; V.audio.src = r.url; V.playing = e; V.audio.play().catch(() => {});
+  if (!V || e.cut) return; if (V.saying === e) V.saying = null; V.audio.src = r.url; V.playing = e; V.audio.play().catch(() => {});
   if (V.lastLat) e.latency_ms = V.lastLat;
 }
-// The Realtime conversation still holds the full reply text, so a system note tells the patient what was actually heard.
-function cutReply() {
-  const e = V.playing; V.playing = null; if (!e || !e.raw) return;
-  const heard = heardPart(e.raw, V.audio.currentTime); if (heard === e.raw) return;
+// quiet: errors for this event are expected (nothing to cancel, item already gone) and must not reach the student.
+function rtSend(ev, quiet) {
+  if (V.dc.readyState !== 'open') return;
+  if (quiet) { ev.event_id = `cut_${Math.random().toString(36).slice(2, 10)}`; V.cutAt = performance.now(); }
+  V.dc.send(JSON.stringify(ev));
+}
+// The Realtime conversation must hold only what the student heard: swap the full reply for the heard part.
+function cutReply(e, seconds) {
+  if (V.playing === e) V.playing = null; if (V.saying === e) V.saying = null;
+  if (!e || !e.raw || e.cut) return;
+  const heard = heardPart(e.raw, seconds); if (heard === e.raw) return;
   const said = stripTags(heard).replace(/[\s.,;:!?-]+$/, '');
-  e.text = said ? said + '...' : ''; renderLog();
-  const note = said ? `The student talked over you. Of your last reply they heard only: "${said}..." The rest was never said aloud: treat it as unsaid.`
-    : 'The student talked over you before you said anything. None of your last reply was heard: treat it as unsaid.';
-  if (V.dc.readyState === 'open') V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: note}]}}));
+  e.cut = true; e.text = said ? said + '...' : ''; renderLog();
+  rtSend({type: 'conversation.item.delete', item_id: e.id}, true);
+  if (said) rtSend({type: 'conversation.item.create', item: {type: 'message', role: 'assistant', content: [{type: 'output_text', text: said + '...'}]}});
+  rtSend({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: 'You were cut off: the student talked over you and did not hear the rest of your last reply.'}]}});
+}
+// A reply cancelled by a talk-over was never heard, so it leaves the log and the conversation.
+function dropReply(e) {
+  e.cancelled = true; e.pending = false; e.text = ''; renderLog();
+  if (!e.deleted) { e.deleted = true; rtSend({type: 'conversation.item.delete', item_id: e.id}, true); }
 }
 function onRealtime(ev) {
   switch (ev.type) {
-    case 'response.output_text.delta': { const e = entry(ev.item_id, 'patient'); e.raw = (e.raw || '') + ev.delta; e.text = stripTags(e.raw); renderLog(); break; }
-    case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
+    case 'response.output_text.delta': { const e = entry(ev.item_id, 'patient'); if (V.mute || e.cancelled) { dropReply(e); break; }
+      e.raw = (e.raw || '') + ev.delta; e.text = stripTags(e.raw); renderLog(); break; }
+    case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); if (V.mute || e.cancelled) { dropReply(e); break; }
+      e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
       renderLog(); speakEL(e, e.raw); break; }
     case 'input_audio_buffer.speech_started':
-      if (V.engine === 'elevenlabs' && !V.audio.paused) { V.audio.pause(); cutReply(); }
+      if (V.engine === 'elevenlabs') {
+        if (!V.audio.paused) { V.audio.pause(); cutReply(V.playing, V.audio.currentTime); }
+        if (V.saying) cutReply(V.saying, 0);
+        V.mute = true; rtSend({type: 'response.cancel'}, true);
+        Object.values(V.items).forEach(e => { if (e.role === 'patient' && e.pending) dropReply(e); });
+      }
       setAvatar('listening'); break;
     case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
-    case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
+    case 'input_audio_buffer.committed': V.mute = false; entry(ev.item_id, 'user'); renderLog(); break;
     case 'conversation.item.input_audio_transcription.completed': {
       const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog();
       if (e.text) reportMood(V.sid, e.text); break; }
@@ -341,7 +361,8 @@ function onRealtime(ev) {
     case 'response.output_audio_transcript.done': { const e = entry(ev.item_id, 'patient'); e.text = ev.transcript; e.pending = false;
       if (V.lastLat) { e.latency_ms = V.lastLat; V.lastLat = null; } renderLog(); break; }
     case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': setAvatar('idle'); break;
-    case 'error': T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
+    case 'error': if (ev.error?.event_id?.startsWith('cut_') || performance.now() - (V.cutAt || -1e9) < 2000 && /cancel|no active response|not found|does not exist/i.test(ev.error?.message || '')) break;
+      T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
   }
 }
 function toggleMute() { if (!V) return; const t = V.mic.getTracks()[0]; t.enabled = !t.enabled; $('#muteBtn').textContent = t.enabled ? 'Mute mic' : 'Unmute mic'; }

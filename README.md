@@ -5,7 +5,7 @@ hackaTUM 2026 · Tracks: **Avelios** (Virtual Interview Patient) + **Reply** (Cr
 Medical students need to practise history-taking, but simulated-patient actors are scarce. Patient Zero gives every student
 a patient to talk to at 11 pm, and a coach agent that decides on its own what they should practise next.
 
-Three areas, two patients each. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor
+Three areas, eight patients: two each in orthopaedics and dermatology, four in internal medicine. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor
 who already made a diagnosis, sometimes right, sometimes wrong. The student takes the history, then decides: *I agree* or *I disagree, it is X, because...*.
 
 | Area | Patient | Type | Truth |
