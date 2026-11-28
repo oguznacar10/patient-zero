@@ -237,7 +237,7 @@ def end_session(sid: str, b: OpinionIn | None = None):
     c = get_case(s["case_id"])
     with ThreadPoolExecutor(2) as ex:
         f1 = ex.submit(feedback.grade, c, s["transcript"])
-        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump() if b else None)
+        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump() if b else None, s["transcript"])
         fb, op = f1.result(), f2.result()
     if op:
         fb["second_opinion"] = op

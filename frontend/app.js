@@ -343,14 +343,12 @@ function askOpinion(sid) {
       <label class="border rounded-xl p-3 cursor-pointer has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50"><input type="radio" name="verdict" value="disagree"> 👎 I disagree</label></div>
     <label class="block text-sm font-medium mt-4">Your diagnosis</label>
     <input id="opDx" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. what you think it really is">
-    <label class="block text-sm font-medium mt-3">Why? Which findings from the history?</label>
-    <textarea id="opWhy" rows="3" class="w-full border rounded-lg px-3 py-2 mt-1"></textarea>
     <div class="flex gap-2 mt-5"><button type="button" class="border rounded-lg px-4 py-2" onclick="$('#opModal').remove()">Back to patient</button>
       <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit & get feedback</button></div></form>`;
   document.body.appendChild(m);
 }
 function submitOpinion(sid) {
-  const op = {verdict: document.querySelector('input[name=verdict]:checked')?.value, diagnosis: $('#opDx').value.trim(), reasoning: $('#opWhy').value.trim()};
+  const op = {verdict: document.querySelector('input[name=verdict]:checked')?.value, diagnosis: $('#opDx').value.trim()};
   $('#opModal').remove(); endSession(sid, op);
 }
 async function endSession(sid, opinion) {
@@ -382,7 +380,7 @@ async function viewFeedback(sid) {
         ${op.comment ? `<p class="text-sm text-slate-600 mt-2">${esc(op.comment)}</p>` : ''}
         ${(op.key_findings || []).length ? `<div class="text-sm mt-2"><b>The findings that decide it:</b> ${op.key_findings.map(esc).join(' · ')}</div>` : ''}</div>
       <div class="text-sm w-40"><div class="flex justify-between"><span>Diagnosis</span><span>${op.diagnosis_score ?? '–'}/5</span></div>${bar(op.diagnosis_score || 0)}
-        <div class="flex justify-between mt-2"><span>Reasoning</span><span>${op.reasoning_score ?? '–'}/5</span></div>${bar(op.reasoning_score || 0)}</div></div>`) + '<div class="h-5"></div>' : '';
+        <div class="flex justify-between mt-2"><span>History backs it up</span><span>${op.reasoning_score ?? '–'}/5</span></div>${bar(op.reasoning_score || 0)}</div></div>`) + '<div class="h-5"></div>' : '';
   $('#view').innerHTML = `${opCard}
     ${card(`<div class="flex flex-wrap gap-6 items-center">
       <div class="text-center w-36"><div class="text-6xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>

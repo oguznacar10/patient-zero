@@ -61,12 +61,12 @@ def grade(case: dict, transcript: list[dict]) -> dict:
 OPINION = """You are an OSCE examiner. A student took a history from a patient who was referred with a previous doctor's diagnosis and then gave a SECOND OPINION.
 Compare the student's opinion with the examiner's true diagnosis. Return JSON:
 {"diagnosis_score": 0-5 (5 = names the true diagnosis or an equivalent, 3 = right direction / it is on the differential, 0 = wrong or none),
- "reasoning_score": 0-5 (does the reasoning cite the key history findings that support it?),
+ "reasoning_score": 0-5 (did the student ASK about the key findings in the interview transcript that decide whether the previous diagnosis is right? 5 = all of them, 0 = none),
  "comment": "2 sentences to the student: what was right, what key finding or step was missing",
  "key_findings": ["the 3-4 history findings that decide whether the previous diagnosis is right"]}"""
 
 
-def grade_opinion(case: dict, opinion: dict) -> dict | None:
+def grade_opinion(case: dict, opinion: dict, transcript: list | None = None) -> dict | None:
     ref = case.get("referral")
     if not ref or not opinion or not opinion.get("verdict"):
         return None
@@ -75,7 +75,9 @@ def grade_opinion(case: dict, opinion: dict) -> dict | None:
            "prior_diagnosis": ref["prior_diagnosis"], "prior_correct": ref["correct"], "verdict_correct": agreed == ref["correct"]}
     user = (f"Previous diagnosis: {ref['prior_diagnosis']} (this previous diagnosis is {'CORRECT' if ref['correct'] else 'WRONG'})\n"
             f"True diagnosis (examiner): {case['diagnosis']}\n\nStudent verdict: {'agrees' if agreed else 'disagrees'} with the previous diagnosis\n"
-            f"Student's diagnosis: {opinion.get('diagnosis') or '(none given)'}\nStudent's reasoning: {opinion.get('reasoning') or '(none given)'}")
+            f"Student's diagnosis: {opinion.get('diagnosis') or '(none given)'}\n"
+            + (f"Student's reasoning: {opinion['reasoning']}\n" if opinion.get("reasoning") else "")
+            + "\nInterview transcript:\n" + "\n".join(f"{'STUDENT' if t['role'] == 'user' else 'PATIENT'}: {t['text']}" for t in (transcript or [])))
     try:
         g = llm.chat_json(OPINION, [{"role": "user", "content": user}], max_tokens=800, prov=llm.provider("feedback"))
     except Exception as e:
