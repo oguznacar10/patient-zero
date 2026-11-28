@@ -4,8 +4,9 @@ import os
 import re
 import time
 
-BEDROCK_MODEL = os.getenv("BEDROCK_MODEL_ID", "eu.anthropic.claude-sonnet-4-5-20250929-v1:0")
+BEDROCK_MODEL = os.getenv("BEDROCK_MODEL_ID", "eu.anthropic.claude-haiku-5-5")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5")
 
 
 def provider() -> str:
@@ -39,18 +40,30 @@ def usage_summary() -> dict:
     return tot
 
 
+def _inf(max_tokens: int, temperature: float) -> dict:
+    cfg = {"maxTokens": max_tokens}
+    if "anthropic" not in BEDROCK_MODEL:
+        cfg["temperature"] = temperature
+    return cfg
+
+
 def _bedrock():
     if "bedrock" not in _clients:
         import boto3
-        _clients["bedrock"] = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "eu-central-1"))
+        _clients["bedrock"] = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "eu-west-1"))
     return _clients["bedrock"]
 
 
-def _openai():
-    if "openai" not in _clients:
+def _openai(prov: str = "openai"):
+    if prov not in _clients:
         from openai import OpenAI
-        _clients["openai"] = OpenAI()
-    return _clients["openai"]
+        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
+                          if prov == "openrouter" else OpenAI())
+    return _clients[prov]
+
+
+def _model(prov: str) -> str:
+    return OPENROUTER_MODEL if prov == "openrouter" else OPENAI_MODEL
 
 
 def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: float = 0.7, prov: str | None = None) -> str:
@@ -60,17 +73,17 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         msgs = [{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages]
         r = _bedrock().converse(
             modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
-            inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
+            inferenceConfig=_inf(max_tokens, temperature),
         )
         u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "chat")
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
-    if prov == "openai":
-        r = _openai().chat.completions.create(
-            model=OPENAI_MODEL, max_completion_tokens=max_tokens, temperature=temperature,
+    if prov in ("openai", "openrouter"):
+        r = _openai(prov).chat.completions.create(
+            model=_model(prov), max_completion_tokens=max_tokens, temperature=temperature,
             messages=[{"role": "system", "content": system}] + messages,
         )
         if r.usage:
-            _log_usage("openai", OPENAI_MODEL, r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
+            _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
         return r.choices[0].message.content or ""
     return _mock(system, messages)
 
@@ -99,7 +112,7 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
         msgs = [{"role": "user", "content": [{"text": user}]}]
         for _ in range(max_steps):
             r = _bedrock().converse(modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
-                                    toolConfig=tool_cfg, inferenceConfig={"maxTokens": 2000, "temperature": 0.3})
+                                    toolConfig=tool_cfg, inferenceConfig=_inf(2000, 0.3))
             u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "agent")
             out = r["output"]["message"]
             msgs.append(out)
@@ -115,14 +128,14 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
                 results.append({"toolResult": {"toolUseId": u["toolUseId"], "content": [{"json": res}]}})
             msgs.append({"role": "user", "content": results})
         return {"final": "(step limit reached)", "trace": trace}
-    if prov == "openai":
+    if prov in ("openai", "openrouter"):
         oa_tools = [{"type": "function", "function": {"name": n, "description": t["description"], "parameters": t["schema"]}}
                     for n, t in tools.items()]
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(max_steps):
-            r = _openai().chat.completions.create(model=OPENAI_MODEL, messages=msgs, tools=oa_tools, temperature=0.3)
+            r = _openai(prov).chat.completions.create(model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
             if r.usage:
-                _log_usage("openai", OPENAI_MODEL, r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
+                _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
             m = r.choices[0].message
             msgs.append(m.model_dump(exclude_none=True))
             if m.content:

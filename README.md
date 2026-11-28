@@ -17,7 +17,7 @@ a patient to talk to at 11 pm, and a coach agent that decides on its own what th
 ```bash
 pip install -r requirements.txt
 export OPENAI_API_KEY=...            # patient voice (Realtime) + text fallback
-export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=eu-central-1   # coach agent on Bedrock
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=eu-west-1   # coach agent on Bedrock
 uvicorn backend.app:app --port 8000  # open http://localhost:8000
 ```
 Without keys it runs in an offline mock mode. Optional: `BEDROCK_MODEL_ID`, `OPENAI_MODEL`, `OPENAI_REALTIME_MODEL`, `LLM_PROVIDER`, `AGENT_INTERVAL_S`.
