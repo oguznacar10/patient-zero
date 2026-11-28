@@ -212,7 +212,7 @@ def calendar(student: str):
     for p in store.kv_get(f"plan:{student}", []):
         a = dt.datetime.fromisoformat(p["start"])
         b = a + dt.timedelta(minutes=p["duration_min"])
-        lines += ["BEGIN:VEVENT", f"UID:{p['id']}@vipcoach", f"DTSTAMP:{dt.datetime.utcnow():%Y%m%dT%H%M%SZ}",
+        lines += ["BEGIN:VEVENT", f"UID:{p['id']}@patient-zero", f"DTSTAMP:{dt.datetime.utcnow():%Y%m%dT%H%M%SZ}",
                   f"DTSTART:{a:%Y%m%dT%H%M%S}", f"DTEND:{b:%Y%m%dT%H%M%S}",
                   f"SUMMARY:Practice: {p['case_name']}", f"DESCRIPTION:Focus: {p['focus']}. {p['reason']}".replace("\n", " "),
                   "END:VEVENT"]
