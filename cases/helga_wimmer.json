@@ -19,6 +19,34 @@
       "Mentions her late husband Franz"
     ]
   },
+  "needs": [
+    {
+      "id": "time",
+      "need": "Time and no interruption",
+      "met_by": "lets her finish, waits through pauses, does not rush her",
+      "violated_by": "interrupts her, cuts her stories short, or rushes"
+    },
+    {
+      "id": "permission_wine",
+      "need": "A normalising question that asks permission before the wine topic",
+      "met_by": "normalises it first and asks permission, e.g. 'Many people have a glass in the evening. May I ask how much you drink?'",
+      "violated_by": "asks bluntly whether she drinks too much, or judges"
+    },
+    {
+      "id": "not_a_burden",
+      "need": "To hear she is no bother and was right to come",
+      "met_by": "tells her coming in was the right thing",
+      "violated_by": "sighs, looks at the clock, or hints she is wasting time"
+    }
+  ],
+  "cue": "It's been very quiet at home since Franz died.",
+  "closed_style": "apologises, goes back to the Schweinebraten and says less",
+  "guard_lines": {
+    "close": "No, no, it's fine. It's only my stomach.",
+    "own": "Oh dear. I said it was nothing. That wasn't quite true.",
+    "why_hidden": "I didn't want to make a fuss. You're all so busy.",
+    "formula": "That's kind, dear. But it's only my stomach."
+  },
   "facts": [
     {
       "id": "pc",
@@ -43,7 +71,12 @@
       "critical": true,
       "truth": "Some discomfort in the jaw and between the shoulder blades",
       "lay": "Now that you ask... my jaw feels funny. And my back, between the shoulders. I thought I slept wrong.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "Oh, I'm just stiff all over. I slept wrong.",
+      "barrier": "thinks it is unrelated, she slept wrong",
+      "lifted_by": "a specific question whether the pressure goes anywhere else, jaw, back or arms",
+      "half_truth": "My back aches between the shoulders. But that's the mattress.",
+      "door_handle": "Doctor, one more thing, it's silly really... my jaw feels funny too. That's nothing, is it?"
     },
     {
       "id": "associated",
@@ -51,7 +84,11 @@
       "critical": true,
       "truth": "Cold sweat, short of breath, unusual tiredness; vomited once",
       "lay": "I was sweating, cold sweat, and a bit short of breath. I was sick once. And so tired.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "I was a bit off this morning, that's all.",
+      "barrier": "does not want to make a fuss",
+      "lifted_by": "a specific question on sweating, breathing or being sick",
+      "half_truth": "I came over all sweaty and queasy."
     },
     {
       "id": "red_herring_food",
@@ -68,7 +105,10 @@
       "truth": "Type 2 diabetes for 15 years (likely neuropathy blunts pain), high blood pressure, high cholesterol",
       "lay": "I have the sugar, for fifteen years. And blood pressure. And cholesterol, the doctor says.",
       "first_answer": "Oh, the usual for my age.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "thinks it is old news and not worth the time",
+      "lifted_by": "a specific question on long-term illnesses",
+      "half_truth": "The sugar, and the blood pressure."
     },
     {
       "id": "neuropathy",
@@ -85,7 +125,10 @@
       "truth": "Metformin 1000 mg twice daily, ramipril 5 mg, atorvastatin 20 mg; also takes ibuprofen several times a week for knee pain",
       "lay": "Metformin, ramipril and the cholesterol one. And ibuprofen for my knee, a few times a week.",
       "first_answer": "Just the usual tablets.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "embarrassed, as a former pharmacy assistant, about the ibuprofen",
+      "lifted_by": "a specific question on painkillers or tablets she buys herself",
+      "half_truth": "Metformin, ramipril and the cholesterol one."
     },
     {
       "id": "allergies",
@@ -101,8 +144,11 @@
       "critical": true,
       "truth": "Drinks about a bottle of wine every evening since her husband died 2 years ago",
       "lay": "Since Franz died... I have a bottle of wine most evenings. Sometimes more. Please don't write that down.",
-      "first_answer": "Just a glass on special occasions.",
-      "disclosure": "ask_specific"
+      "first_answer": "Oh, a glass of wine in the evening. Nothing to speak of.",
+      "disclosure": "ask_specific",
+      "barrier": "shame since Franz died",
+      "lifted_by": "the permission_wine need: a normalising question that asks permission",
+      "half_truth": "A few glasses in the evening. The evenings are long since Franz."
     },
     {
       "id": "smoking",
@@ -118,7 +164,11 @@
       "critical": true,
       "truth": "Brother had a heart attack at 60",
       "lay": "My brother Josef had a heart attack. He was 60.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "Oh, my brother Josef has had his troubles. Like all of us.",
+      "barrier": "does not connect it",
+      "lifted_by": "a specific question on heart trouble in the family",
+      "half_truth": "Josef had trouble with his heart."
     },
     {
       "id": "social",
@@ -134,7 +184,11 @@
       "critical": true,
       "truth": "Two shorter episodes of the same pressure last week on the stairs, each settled after resting",
       "lay": "Last week I had it twice on the stairs. Shorter. It went away when I sat down.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "I've felt a bit off on the stairs lately.",
+      "barrier": "does not want to bother anyone; it went away",
+      "lifted_by": "a specific question whether this happened before",
+      "half_truth": "Last week I had something like it on the stairs."
     },
     {
       "id": "concerns",
@@ -143,7 +197,10 @@
       "truth": "Believes it's her stomach; secretly afraid of dying alone at home; wants tablets and to go home",
       "lay": "I think it's my stomach. But... I'm frightened of something happening when I'm alone. I just want something for my stomach and go home.",
       "first_answer": "I just want something for my stomach.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "fear of being alone and of being a burden",
+      "lifted_by": "time and kindness, then asking what worries her",
+      "half_truth": "I just don't want to be a bother, living alone."
     }
   ],
   "pertinent_negatives": [

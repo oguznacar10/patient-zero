@@ -27,6 +27,34 @@
       "Says 'honestly, it's probably nothing'"
     ]
   },
+  "needs": [
+    {
+      "id": "competition",
+      "need": "A straight answer about climbing and the competition",
+      "met_by": "takes the competition seriously and promises an honest answer about training",
+      "violated_by": "brushes the competition off, or says 'forget climbing' before examining him"
+    },
+    {
+      "id": "pain_serious",
+      "need": "Ten days of pain taken seriously",
+      "met_by": "says pain this long after a fall is worth checking properly",
+      "violated_by": "says sprains just take time"
+    },
+    {
+      "id": "casual",
+      "need": "Quick and casual, no lecture",
+      "met_by": "keeps a relaxed tone and asks short questions",
+      "violated_by": "lectures him, about smoking or anything else"
+    }
+  ],
+  "cue": "Pouring at the café is a nightmare right now.",
+  "closed_style": "quick and breezy, 'it's fine, honestly', pushes to be cleared",
+  "guard_lines": {
+    "close": "Okay. Whatever. Can I just go?",
+    "own": "Okay, honestly? I made that sound better than it is.",
+    "why_hidden": "I didn't want you to tell me to stop climbing.",
+    "formula": "Cool, thanks. So can I train?"
+  },
   "facts": [
     {
       "id": "pc",
@@ -51,7 +79,10 @@
       "truth": "Pain is at the base of the thumb on the thumb side of the wrist, in the small hollow (anatomical snuffbox)",
       "lay": "It's right here at the base of the thumb. In that little dip on the side of the wrist.",
       "disclosure": "ask_specific",
-      "first_answer": "Just, you know, the wrist."
+      "first_answer": "Just, you know, the wrist.",
+      "barrier": "downplays to get cleared",
+      "lifted_by": "asking him to point to the exact spot",
+      "half_truth": "More on the thumb side."
     },
     {
       "id": "grip",
@@ -60,7 +91,10 @@
       "truth": "Pain when gripping, turning a key, pouring coffee at work and pushing up from a chair; cannot hold a crimp",
       "lay": "Gripping is the worst. Turning a key, holding the milk jug at work. I can't hold a crimp, that's a tiny climbing hold.",
       "disclosure": "ask_specific",
-      "first_answer": "It's okay if I don't use it much."
+      "first_answer": "It's okay if I don't use it much.",
+      "barrier": "downplays to get cleared",
+      "lifted_by": "a specific question on gripping or tasks at work",
+      "half_truth": "Gripping's not great."
     },
     {
       "id": "course",
@@ -69,7 +103,11 @@
       "truth": "No improvement over 10 days despite rest and bandage; a sprain should be improving",
       "lay": "Honestly it's not better at all. Same as the first day, maybe.",
       "disclosure": "ask_specific",
-      "first_answer": "It's getting a bit better, I think."
+      "first_answer": "It's not worse, at least.",
+      "barrier": "fear of missing the competition",
+      "lifted_by": "a specific question whether it got any better since the fall",
+      "half_truth": "Honestly, it's about the same.",
+      "door_handle": "Oh, and... is a sprain meant to still hurt this much after ten days?"
     },
     {
       "id": "swelling",
@@ -118,7 +156,10 @@
       "truth": "Smokes 3-4 cigarettes at parties on weekends (relevant for bone healing)",
       "lay": "Only at parties. A few on the weekend, that's all.",
       "disclosure": "ask_specific",
-      "first_answer": "I'm an athlete, I don't really smoke."
+      "first_answer": "I'm an athlete, I don't really smoke.",
+      "barrier": "his athlete image",
+      "lifted_by": "a non-judging question, ideally with the reason that it matters for healing",
+      "half_truth": "Only at parties."
     },
     {
       "id": "work",
@@ -135,7 +176,10 @@
       "truth": "Thinks it's a sprain; afraid of missing the regional bouldering competition in 3 weeks; expects to be cleared to train",
       "lay": "I think it's just a sprain. I really need to compete in three weeks. I just want to hear I can train again.",
       "disclosure": "ask_specific",
-      "first_answer": "I just want to get back to climbing."
+      "first_answer": "I just want to get back to climbing.",
+      "barrier": "wants permission, not a diagnosis",
+      "lifted_by": "the competition need, then asking what he hopes to hear",
+      "half_truth": "I just want to hear it's a sprain."
     }
   ],
   "pertinent_negatives": [

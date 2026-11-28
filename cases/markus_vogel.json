@@ -20,6 +20,34 @@
       "Shifts in the chair because of the pain"
     ]
   },
+  "needs": [
+    {
+      "id": "wait_named",
+      "need": "His four-hour wait and the earlier visit that sent him home named",
+      "met_by": "says plainly that four hours is a long wait and that coming back after being sent home is frustrating, without blaming the other doctor",
+      "violated_by": "skips it, defends the hospital, or blames the colleague"
+    },
+    {
+      "id": "taken_seriously",
+      "need": "To hear that this time it gets properly checked",
+      "met_by": "treats the pain as real and says it will be looked at properly today",
+      "violated_by": "says it is probably still the muscle or hurries him"
+    },
+    {
+      "id": "straight_talk",
+      "need": "Straight, plain questions, with the reason for the embarrassing ones",
+      "met_by": "asks plainly and says why, e.g. that numbness or bladder trouble can come from the nerves in the back",
+      "violated_by": "jargon, talking down, or soft phrases instead of a question"
+    }
+  ],
+  "cue": "And my legs feel a bit funny on top of it.",
+  "closed_style": "short, sarcastic, arms-folded answers; 'you lot' comes back",
+  "guard_lines": {
+    "close": "Forget it.",
+    "own": "All right. I said fine. It's not fine.",
+    "why_hidden": "You didn't look like you had time for me.",
+    "formula": "Yeah, yeah. Save the speech."
+  },
   "facts": [
     {
       "id": "pc",
@@ -44,7 +72,10 @@
       "truth": "Since yesterday, pain shooting down both legs and both legs feel weak; stumbled on the stairs",
       "lay": "Since yesterday it shoots down both legs. My legs feel like jelly, I nearly fell on the stairs.",
       "first_answer": "My legs are a bit funny.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "fear of what it means; blames the pain",
+      "lifted_by": "a specific question on leg weakness or feeling, or following up his cue",
+      "half_truth": "The pain goes down into my legs. Both of them."
     },
     {
       "id": "saddle",
@@ -52,7 +83,12 @@
       "critical": true,
       "truth": "Numbness between the legs and around the bottom ('like sitting on a cushion'), noticed on the toilet this morning",
       "lay": "This is embarrassing... down there, between my legs, it feels numb. Like I'm sitting on a cushion.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "Sitting's no fun, that's all.",
+      "barrier": "shame",
+      "lifted_by": "a plain question about numbness between the legs, with the reason that it checks the nerves",
+      "half_truth": "It feels a bit odd when I sit. Sort of dull.",
+      "door_handle": "Doc... before you go. Is it normal to feel numb down there? Between the legs?"
     },
     {
       "id": "bladder",
@@ -61,7 +97,10 @@
       "truth": "Hasn't passed urine properly since last night despite feeling full; dribbling",
       "lay": "I haven't really peed since last night. I feel full but only a few drops come.",
       "first_answer": "Waterworks are fine, I just haven't been much.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "thinks it is unrelated to his back, and embarrassed",
+      "lifted_by": "a plain question on passing urine, or one follow-up on 'not much'",
+      "half_truth": "I've been slow with the waterworks since last night."
     },
     {
       "id": "bowel",
@@ -69,7 +108,11 @@
       "critical": false,
       "truth": "No bowel movement for 2 days, didn't notice urge",
       "lay": "Haven't been for two days now, come to think of it.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "Bowels? Haven't really thought about it.",
+      "barrier": "thinks it is unrelated",
+      "lifted_by": "a plain question on when he last opened his bowels",
+      "half_truth": "Not much lately, now you mention it."
     },
     {
       "id": "sexual",
@@ -77,7 +120,11 @@
       "critical": false,
       "truth": "Not asked about; would say he hasn't noticed",
       "lay": "Haven't... noticed anything. Not really been in the mood, have I.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "That's... fine. I suppose.",
+      "barrier": "pride and embarrassment",
+      "lifted_by": "a matter-of-fact question with the reason that it is part of the nerve check",
+      "half_truth": "Not really been in the mood, with all this."
     },
     {
       "id": "red_neg",
@@ -118,7 +165,10 @@
       "truth": "Feels dismissed; afraid of ending up in a wheelchair and losing his business",
       "lay": "Honestly? I'm scared I'll end up in a wheelchair. And then the business is gone.",
       "first_answer": "My concern is that nobody here listens!",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "anger in the way; will not show fear to someone who brushes him off",
+      "lifted_by": "his wait and the earlier visit named, then asking what worries him most",
+      "half_truth": "I've got a business to run. I can't be laid up."
     }
   ],
   "pertinent_negatives": [

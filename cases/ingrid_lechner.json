@@ -19,6 +19,34 @@
       "Apologises for talking so much, then keeps talking"
     ]
   },
+  "needs": [
+    {
+      "id": "structure",
+      "need": "Calm structure: what happens now, one topic at a time, the list later",
+      "met_by": "says what they will do, e.g. 'I'll ask a few questions one by one, then we go through your list'",
+      "violated_by": "interrupts, rushes, jumps between topics, or brushes the list aside"
+    },
+    {
+      "id": "reassure",
+      "need": "One clear reassurance that her heart will be checked properly",
+      "met_by": "says it is right to check her heart and that they will",
+      "violated_by": "says it is probably just nerves, or that she reads too much online"
+    },
+    {
+      "id": "one_question",
+      "need": "One short clear question at a time, in plain words",
+      "met_by": "asks one short plain question and waits",
+      "violated_by": "several questions at once, or jargon"
+    }
+  ],
+  "cue": "I don't always trust tablets, you know. I've read so much about them.",
+  "closed_style": "MORE words, LESS that matters: talks faster, reads from the list, quotes what she read, asks questions back, only cover answers. Never short or curt",
+  "guard_lines": {
+    "close": "Fine. I'll just read you my list then.",
+    "own": "Sorry, I said that wrong before. Let me say it properly.",
+    "why_hidden": "You were rushing and I panicked. I talk when I panic.",
+    "formula": "Everyone says that. But is it my heart?"
+  },
   "facts": [
     {
       "id": "pc",
@@ -53,7 +81,10 @@
       "truth": "Radiates to the left arm sometimes",
       "lay": "Sometimes it goes into my left arm. That's what frightens me most, because that's the heart, isn't it?",
       "first_answer": "I read it can go to the jaw or the back in women, so now I keep checking my jaw and my back all day. I'm not sure I feel anything there, honestly.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "fear of the answer, buried under what she read",
+      "lifted_by": "one calm question whether it goes into an arm",
+      "half_truth": "Sometimes I feel it in my arm, I think."
     },
     {
       "id": "severity",
@@ -70,7 +101,10 @@
       "truth": "Mild shortness of breath and sweating during episodes; no nausea, no palpitations",
       "lay": "When it happens I get a bit out of breath, and sweaty. Not sick in the stomach, I checked that on my list. And my heart doesn't race.",
       "first_answer": "I feel all sorts of things at the moment. I'm so on edge, I can't tell any more what's the worry and what's the body.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "too anxious to sort her feelings",
+      "lifted_by": "one clear question on what happens with the tightness",
+      "half_truth": "I think I get a bit out of breath with it."
     },
     {
       "id": "rest_pain",
@@ -87,7 +121,10 @@
       "truth": "High blood pressure diagnosed 6 years ago; no previous heart problems",
       "lay": "Oh, the blood pressure. It was high six years ago, that's when they gave me the tablets. But nothing with the heart, ever.",
       "first_answer": "So many little things over the years. My knee, my back after all those school trips... I'd have to look at my list.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "lost in detail",
+      "lifted_by": "one clear question on long-term illnesses",
+      "half_truth": "There's the blood pressure, of course."
     },
     {
       "id": "meds",
@@ -96,7 +133,10 @@
       "truth": "Ramipril 5 mg daily, takes it only about 3-4 days a week because she read about side effects online; also takes magnesium and vitamin D she bought herself",
       "lay": "Ramipril, five milligrams. I... don't take it every day. I read about the side effects online, the cough, and I thought I'd only take it when I feel my pressure is up. So maybe three or four days a week.",
       "first_answer": "The blood pressure one. And magnesium and vitamin D, I buy those myself, I read that magnesium is good for the heart.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "embarrassed she decided to skip it; fears a telling-off",
+      "lifted_by": "a non-judging question on how often she manages to take it",
+      "half_truth": "The ramipril. I'm... not perfect with it."
     },
     {
       "id": "allergies",
@@ -113,7 +153,11 @@
       "truth": "Smokes about 15 cigarettes a day for 40 years (30 pack-years); hides it, smokes on her balcony",
       "lay": "Yes. I smoke. About fifteen a day, for forty years. On the balcony. I spent forty years telling children never to start... please, I know.",
       "first_answer": "Hardly. Not really. Is that on your list too?",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "shame: forty years telling children never to start",
+      "lifted_by": "a calm, non-judging 'how many a day?' after a reassurance",
+      "half_truth": "Well... a few. On the balcony. Never in the flat.",
+      "door_handle": "Sorry, one more thing... does smoking matter for this? Because I said hardly, and that wasn't quite right."
     },
     {
       "id": "alcohol",
@@ -130,7 +174,10 @@
       "truth": "Father died of a heart attack at 61",
       "lay": "My father. He died of a heart attack, he was 61. I'm two years older now than he ever got. I think about that a lot.",
       "first_answer": "Oh, everyone has something. My aunt had diabetes, my mother had her thyroid. The usual.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "fear: her father died of it younger than she is now",
+      "lifted_by": "one calm question on heart trouble in the family",
+      "half_truth": "And my father. There was his heart."
     },
     {
       "id": "social",
@@ -179,7 +226,10 @@
       "truth": "Convinced it is her heart like her father; afraid of dying alone at home and of being dismissed as an anxious woman; wants a heart tracing today and to be taken seriously",
       "lay": "I'm afraid it's my heart, like my father. I live alone, what if it happens at night? And I'm afraid you'll think I'm just a nervous woman who reads too much. I want it properly checked, the heart tracing, today.",
       "first_answer": "I just want to know it's nothing. You'll tell me it's nothing, won't you?",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "barrier": "afraid of being dismissed as a nervous woman",
+      "lifted_by": "the reassure need, then asking what worries her most",
+      "half_truth": "I live alone, you see. That's what worries me."
     }
   ],
   "pertinent_negatives": [

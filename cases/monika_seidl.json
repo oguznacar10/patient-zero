@@ -27,6 +27,34 @@
       "Checks the time because of a customer appointment"
     ]
   },
+  "needs": [
+    {
+      "id": "brisk",
+      "need": "Brisk and practical, her time respected",
+      "met_by": "says what they will look at and roughly how long",
+      "violated_by": "small talk or dawdling"
+    },
+    {
+      "id": "fear_space",
+      "need": "Room for her fear without pushing",
+      "met_by": "notices when she goes quiet and gently asks what worries her",
+      "violated_by": "'don't worry, it's nothing', or saying 'cancer' bluntly early"
+    },
+    {
+      "id": "no_blame",
+      "need": "No blame about the sun or the solarium",
+      "met_by": "asks about sun neutrally",
+      "violated_by": "a lecture about sun cream or tanning"
+    }
+  ],
+  "cue": "My daughter says it's got bigger. Daughters.",
+  "closed_style": "brisk one-liners, checks the time, 'it's just a mole'",
+  "guard_lines": {
+    "close": "Fine. It's just a mole.",
+    "own": "All right. That wasn't the whole story.",
+    "why_hidden": "Because I didn't want to hear it.",
+    "formula": "Mm. Can we just look at it?"
+  },
   "facts": [
     {
       "id": "pc",
@@ -43,7 +71,10 @@
       "truth": "Mole has grown over the last 4 months, from about the size of a lentil to bigger than a pea (about 8 mm)",
       "lay": "It used to be tiny, like a lentil. Since the summer it's got bigger. Bigger than a pea now.",
       "disclosure": "ask_specific",
-      "first_answer": "It's always been there."
+      "first_answer": "It's always been there.",
+      "barrier": "fear of the answer",
+      "lifted_by": "a specific question whether it changed in size",
+      "half_truth": "Maybe it's a bit bigger. My daughter says so."
     },
     {
       "id": "shape",
@@ -51,7 +82,11 @@
       "critical": true,
       "truth": "It has become uneven in shape with a jagged, blurry edge",
       "lay": "It's not round any more. The edge looks... frayed, sort of blurry.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "It's a mole. They're not perfect circles.",
+      "barrier": "fear of the answer",
+      "lifted_by": "a specific question on its shape or edge",
+      "half_truth": "The edge isn't as neat as it was."
     },
     {
       "id": "colour",
@@ -60,7 +95,10 @@
       "truth": "Two or three colours: dark brown, black and a reddish part",
       "lay": "It's dark brown, and there's a black bit now. And a bit of red at one side.",
       "disclosure": "ask_specific",
-      "first_answer": "It's brown. Like a mole."
+      "first_answer": "It's brown. Like a mole.",
+      "barrier": "fear of the answer",
+      "lifted_by": "a specific question on its colours",
+      "half_truth": "It's darker in one spot."
     },
     {
       "id": "bleed",
@@ -69,7 +107,11 @@
       "truth": "Itches and bled twice after rubbing on her bra strap",
       "lay": "It itches sometimes. And it bled. Twice, when the bra strap rubbed it.",
       "disclosure": "ask_specific",
-      "first_answer": "It doesn't hurt."
+      "first_answer": "It doesn't hurt.",
+      "barrier": "fear of the answer",
+      "lifted_by": "a specific question on itching or bleeding",
+      "half_truth": "It catches on my bra strap sometimes.",
+      "door_handle": "Before I go... it bled. Twice. That doesn't mean anything, does it?"
     },
     {
       "id": "sun",
@@ -86,7 +128,10 @@
       "truth": "Used a tanning salon (solarium) regularly in her twenties",
       "lay": "In my twenties I went to the solarium a lot. Everyone did.",
       "disclosure": "ask_specific",
-      "first_answer": "No, I don't sunbathe."
+      "first_answer": "No, I don't sunbathe.",
+      "barrier": "expects blame",
+      "lifted_by": "a neutral question about tanning beds in the past",
+      "half_truth": "Not now. When I was younger, maybe."
     },
     {
       "id": "skin",
@@ -103,7 +148,10 @@
       "truth": "Her father had a 'skin cancer' removed from his back at 65; type unknown",
       "lay": "My father had a skin cancer cut out of his back. I don't know what kind.",
       "disclosure": "ask_specific",
-      "first_answer": "Nothing special in the family."
+      "first_answer": "Nothing worth mentioning, really. Dad had the odd skin thing.",
+      "barrier": "fear of the answer",
+      "lifted_by": "a specific question on skin cancer in the family",
+      "half_truth": "My father had something cut out of his back. Skin. I never asked what."
     },
     {
       "id": "pmh",
@@ -144,7 +192,10 @@
       "truth": "Afraid it is cancer because her best friend died of cancer last year; hopes to hear it is harmless so she can get back to work",
       "lay": "My best friend died of cancer last year. I... I don't want to think about that. I just want you to say it's nothing.",
       "disclosure": "ask_specific",
-      "first_answer": "I just want to get back to work."
+      "first_answer": "I just want to get back to work.",
+      "barrier": "grief: her best friend died of cancer",
+      "lifted_by": "the fear_space need",
+      "half_truth": "A friend of mine... never mind."
     }
   ],
   "pertinent_negatives": [
