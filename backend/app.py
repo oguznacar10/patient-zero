@@ -1,4 +1,4 @@
-"""VIP Coach API: virtual patient (voice + text), feedback coach, autonomous training agent, case creator."""
+"""Patient Zero API: virtual patient (voice + text), feedback coach, autonomous training agent, case creator."""
 import datetime as dt
 import os
 import time
@@ -17,7 +17,7 @@ REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
-app = FastAPI(title="VIP Coach")
+app = FastAPI(title="Patient Zero")
 
 
 def _students():
@@ -208,13 +208,13 @@ def run_agent(student: str):
 
 @app.get("/api/students/{student}/calendar.ics")
 def calendar(student: str):
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VIP Coach//EN", "X-WR-CALNAME:VIP Coach practice"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Patient Zero//EN", "X-WR-CALNAME:Patient Zero practice"]
     for p in store.kv_get(f"plan:{student}", []):
         a = dt.datetime.fromisoformat(p["start"])
         b = a + dt.timedelta(minutes=p["duration_min"])
         lines += ["BEGIN:VEVENT", f"UID:{p['id']}@vipcoach", f"DTSTAMP:{dt.datetime.utcnow():%Y%m%dT%H%M%SZ}",
                   f"DTSTART:{a:%Y%m%dT%H%M%S}", f"DTEND:{b:%Y%m%dT%H%M%S}",
-                  f"SUMMARY:VIP practice: {p['case_name']}", f"DESCRIPTION:Focus: {p['focus']}. {p['reason']}".replace("\n", " "),
+                  f"SUMMARY:Practice: {p['case_name']}", f"DESCRIPTION:Focus: {p['focus']}. {p['reason']}".replace("\n", " "),
                   "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return PlainTextResponse("\r\n".join(lines), media_type="text/calendar")

@@ -258,7 +258,7 @@ async function viewFeedback(sid) {
 /* ---------------- Case creator ---------------- */
 function viewCreate() {
   $('#view').innerHTML = card(`<h1 class="text-2xl font-bold mb-1">Case creator</h1>
-    <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. VIP Coach builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
+    <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. Patient Zero builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
     <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 45-year-old female architect with new-onset headaches, perfectionist and irritated, hides that she takes her husband's painkillers daily"></textarea>
     <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
     <div id="genOut" class="mt-5"></div>`);

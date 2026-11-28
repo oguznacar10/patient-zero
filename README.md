@@ -1,8 +1,8 @@
-# VIP Coach – Virtual Interview Patient + autonomous training agent
+# Patient Zero – a voice patient to practise history-taking + an autonomous training coach
 
 hackaTUM 2026 · Tracks: **Avelios** (Virtual Interview Patient) + **Reply** (Create an agent that acts)
 
-Medical students need to practise history-taking, but simulated-patient actors are scarce. VIP Coach gives every student
+Medical students need to practise history-taking, but simulated-patient actors are scarce. Patient Zero gives every student
 a patient to talk to at 11 pm, and a coach agent that decides on its own what they should practise next.
 
 | Part | Track | What it does |

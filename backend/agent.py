@@ -20,7 +20,7 @@ from .patient import load_cases, public_case
 SKILL_NAMES = {"open_questions": "Open questions", "empathy": "Empathy", "structure": "Structure",
                "lay_language": "Lay language", "summarising": "Summarising", "ice": "Ideas/Concerns/Expectations"}
 
-SYSTEM = """You are VIP Coach, an autonomous training agent for a TUM medical student preparing for their OSCE history-taking exam.
+SYSTEM = """You are Patient Zero, an autonomous training agent for a TUM medical student preparing for their OSCE history-taking exam.
 You act on your own: nobody prompts you step by step. Each time you are woken up you must:
 1. Read the student's profile and recent interview results (use the tools, do not guess).
 2. Decide the 1-2 most important weaknesses (low skills, repeatedly missed critical facts or topics).
@@ -115,7 +115,7 @@ def make_tools(student: str, run_id: str) -> dict:
                           for cid, c in load_cases().items()]}
 
     def generate_case(brief: str):
-        c = casegen.generate(brief, author="VIP Coach agent")
+        c = casegen.generate(brief, author="Patient Zero coach agent")
         store.add_event(student, "case_generated", {"case_id": c["id"], "name": c["name"], "brief": brief, "run": run_id})
         return {"created": public_case(c)}
 

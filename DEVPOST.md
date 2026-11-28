@@ -1,4 +1,4 @@
-# VIP Coach: a patient to practise on at 11 pm, and a coach that plans your practice for you
+# Patient Zero: a patient to practise on at 11 pm, and a coach that plans your practice for you
 
 ## Inspiration
 Medical students learn history-taking with paid actors. Slots are rare ("Tue 10:00, 20 min, fully booked"), so most students walk into their OSCE having interviewed a simulated patient only a few times.
