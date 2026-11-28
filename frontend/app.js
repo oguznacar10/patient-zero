@@ -404,7 +404,9 @@ function bindTalk() {
   document.addEventListener('visibilitychange', V.on.hide);
   // The idle status line says "just speak"; in hold mode it must say how.
   const vs = $('#vstate');
-  if (vs) { V.on.obs = new MutationObserver(() => { if (V && V.talkMode === 'hold' && vs.textContent.startsWith('Your turn')) vs.textContent = 'Your turn – hold the button or Space'; });
+  // Any textContent write queues a new record, the same string included: write only on a change, or the observer feeds itself forever.
+  const HOLD_IDLE = 'Your turn – hold the button or Space';
+  if (vs) { V.on.obs = new MutationObserver(() => { if (V && V.talkMode === 'hold' && vs.textContent.startsWith('Your turn') && vs.textContent !== HOLD_IDLE) vs.textContent = HOLD_IDLE; });
     V.on.obs.observe(vs, {childList: true, characterData: true, subtree: true}); }
   prevOn = V.on;
   const t = $('#talkBtn'); if (!t) return; V.on.btn = t;
