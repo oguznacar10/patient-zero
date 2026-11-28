@@ -11,7 +11,7 @@ import time
 import urllib.request
 import uuid
 
-from . import casegen, llm, store
+from . import peers, casegen, llm, store
 
 os.environ.setdefault("TZ", "Europe/Berlin")
 time.tzset()
@@ -31,6 +31,8 @@ You act on your own: nobody prompts you step by step. Each time you are woken up
    Every booking has a difficulty: easy | medium | hard | overkill. Adapt it: if the student scored >= 80% critical facts on a level,
    book the next level up (overkill = guarded patient who lies until trust is built, atypical or combined real diseases);
    if they scored < 40%, book the same case or level again or one level down. Explain the level choice in the reason.
+   Peer practice: if the student has done at least 1 interview and has no upcoming peer session, call find_practice_partner and, if there is a match,
+   book ONE peer OSCE with book_peer_session (one plays the doctor, the other the examiner, then swap) in a free slot. It counts towards the 2 bookings.
 5. Send the student ONE short, friendly, specific message with send_message: what you noticed (with numbers), what you booked and why.
 If nothing changed since your last run and the plan is fine, only send a short nudge when the student has not practised for 2+ days, otherwise do nothing.
 Be concise. Finish with a one-paragraph summary of what you did."""
@@ -175,12 +177,38 @@ def make_tools(student: str, run_id: str) -> dict:
         store.add_event(student, "practice_booked", item)
         return {"booked": item}
 
+    def find_practice_partner():
+        return {"matches": peers.matches(skill_stats, student)}
+
+    def book_peer_session(peer_id: str, start: str, case_id: str, focus: str, duration_min: int = 45):
+        m = next((x for x in peers.matches(skill_stats, student, top=20) if x["peer_id"] == peer_id), None)
+        if not m:
+            return {"error": "unknown peer; call find_practice_partner first"}
+        r = schedule_practice(case_id, start, focus, f"Peer OSCE with {m['name']}: they help you with {', '.join(m['they_can_help_you_with'])}", duration_min)
+        if "booked" in r:
+            plan = store.kv_get(f"plan:{student}", [])
+            for b in plan:
+                if b["id"] == r["booked"]["id"]:
+                    b["peer"] = m["name"]
+            store.kv_set(f"plan:{student}", plan)
+            store.add_event(student, "peer_booked", {"peer": m["name"], "start": r["booked"]["start"], "case_name": r["booked"]["case_name"],
+                                                    "they_help": m["they_can_help_you_with"], "you_help": m["you_can_help_them_with"], "run": run_id})
+            if m["real_student"]:
+                store.add_event(peer_id, "message", {"title": f"Peer OSCE invite from {student}",
+                                                     "body": f"{r['booked']['start']}: practise {r['booked']['case_name']} together.", "run": run_id})
+        return r
+
     def send_message(title: str, body: str):
         store.add_event(student, "message", {"title": title, "body": body, "run": run_id})
         return {"sent": True}
 
     S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
     return {
+        "find_practice_partner": {"description": "Students whose strong skills match this student's weak skills (and vice versa).", "schema": S({}), "fn": find_practice_partner},
+        "book_peer_session": {"description": "Book a peer OSCE practice with a matched student in a free slot (ISO start).",
+                              "schema": S({"peer_id": {"type": "string"}, "start": {"type": "string"}, "case_id": {"type": "string"},
+                                           "focus": {"type": "string"}, "duration_min": {"type": "integer"}}, ["peer_id", "start", "case_id", "focus"]),
+                              "fn": book_peer_session},
         "get_student_profile": {"description": "Profile, exam date, skill averages, repeatedly missed critical topics.", "schema": S({}), "fn": get_student_profile},
         "get_recent_sessions": {"description": "Last interviews with coverage, skill scores and missed critical facts.",
                                 "schema": S({"n": {"type": "integer"}}), "fn": get_recent_sessions},

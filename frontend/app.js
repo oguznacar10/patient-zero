@@ -40,13 +40,14 @@ async function viewDashboard() {
     const plan = d.plan.filter(p => !p.done).map(p => `
       <div class="flex items-start gap-3 py-3 border-b last:border-0">
         <div class="text-xs text-slate-500 w-28 shrink-0">${fmtTime(p.start)}<br>${p.duration_min} min</div>
-        <div class="flex-1"><div class="font-medium">${esc(p.case_name)} ${levelBadge(p.difficulty)}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
+        <div class="flex-1"><div class="font-medium">${esc(p.case_name)} ${levelBadge(p.difficulty)}${p.peer ? ` <span class="text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">🤝 with ${esc(p.peer)}</span>` : ''}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
         <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}','${p.difficulty || 'medium'}')">Start</button>
       </div>`).join('') || '<div class="text-sm text-slate-400 py-2">No sessions booked yet. Do a first interview, the coach plans the rest.</div>';
-    const icon = {message: '💬', practice_booked: '📅', case_generated: '🧬', session_done: '✅', agent_run: '🤖'};
+    const icon = {peer_booked: '🤝', message: '💬', practice_booked: '📅', case_generated: '🧬', session_done: '✅', agent_run: '🤖'};
     const events = d.events.map(e => {
       const p = e.payload, t = new Date(e.ts * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
       const txt = {message: `<b>${esc(p.title)}</b><div class="text-slate-600">${esc(p.body)}</div>`,
+        peer_booked: `Paired you with <b>${esc(p.peer)}</b> for a peer OSCE (${esc(p.case_name)}, ${fmtTime(p.start)})<div class="text-xs text-slate-500">They're strong in ${esc((p.they_help || []).join(', ').replaceAll('_', ' '))}${(p.you_help || []).length ? `; you help them with ${esc(p.you_help.join(', ').replaceAll('_', ' '))}` : ''}</div>`,
         practice_booked: `Booked <b>${esc(p.case_name)}</b> for ${fmtTime(p.start)} – ${esc(p.focus)}`,
         case_generated: `Created new patient <b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc(p.brief)}</div>`,
         session_done: `Interview with ${esc(p.case_name)}: <a class="text-sky-600" href="#/feedback/${p.session_id}">${p.critical_coverage}% critical facts</a>`,
