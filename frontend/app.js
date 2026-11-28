@@ -58,18 +58,6 @@ async function viewDashboard() {
   const render = async () => {
     const d = await api(`/api/students/${STUDENT}/dashboard`);
     const days = Math.ceil((new Date(d.profile.exam_date) - new Date()) / 864e5);
-    const skills = Object.entries(d.skill_names).map(([k, n]) => {
-      const v = d.stats.skill_avg[k];
-      return `<div class="mb-2"><div class="flex justify-between text-sm"><span>${n}</span><span class="text-slate-500">${v ?? '–'}/5</span></div>${bar(v, 5, v < 2.5 ? 'bg-rose-400' : v < 3.5 ? 'bg-amber-400' : 'bg-emerald-500')}</div>`;
-    }).join('');
-    const missed = Object.entries(d.stats.missed_critical_topics).slice(0, 6).map(([t, n]) =>
-      `<span class="inline-block bg-rose-50 text-rose-700 text-xs rounded-full px-2 py-1 mr-1 mb-1">${t.replaceAll('_', ' ')} ×${n}</span>`).join('') || '<span class="text-sm text-slate-400">nothing yet</span>';
-    const plan = d.plan.filter(p => !p.done).map(p => `
-      <div class="flex items-start gap-3 py-3 border-b last:border-0">
-        <div class="text-xs text-slate-500 w-28 shrink-0">${fmtTime(p.start)}<br>${p.duration_min} min</div>
-        <div class="flex-1"><div class="font-medium">${esc(p.case_name)} ${levelBadge(p.difficulty)}${p.peer ? ` <span class="text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">🤝 with ${esc(p.peer)}</span>` : ''}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
-        <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}','${p.difficulty || 'medium'}')">Start</button>
-      </div>`).join('') || '<div class="text-sm text-slate-400 py-2">No sessions booked yet. Do a first interview, the coach plans the rest.</div>';
     const icon = {peer_booked: '🤝', message: '💬', practice_booked: '📅', case_generated: '🧬', session_done: '✅', agent_run: '🤖'};
     const events = d.events.map(e => {
       const p = e.payload, t = new Date(e.ts * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
@@ -82,38 +70,39 @@ async function viewDashboard() {
       return `<div class="flex gap-3 py-2 border-b last:border-0 text-sm"><span>${icon[e.kind] || '•'}</span><div class="flex-1">${txt}</div><span class="text-xs text-slate-400">${t}</span></div>`;
     }).join('') || '<div class="text-sm text-slate-400">No activity yet.</div>';
     const next = d.plan.find(p => !p.done);
-    const step = (n, icon, t, sub) => `<div class="flex items-start gap-3"><div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg shrink-0">${icon}</div><div><div class="font-semibold">${n}. ${t}</div><div class="text-sm text-sky-100">${sub}</div></div></div>`;
-    const hero = `<div class="rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-700 text-white p-6 mb-5 shadow">
-      <div class="flex flex-wrap items-start gap-6">
-        <div class="flex-1 min-w-[260px]"><div class="text-sm uppercase tracking-wide text-sky-200">Patient Zero</div>
-          <h1 class="text-2xl md:text-3xl font-bold mt-1">A patient to practise on at 11 pm.<br>A coach that plans your practice for you.</h1>
-          <div class="mt-4 flex flex-wrap gap-2"><a href="#/patients" class="bg-white text-sky-700 font-semibold rounded-lg px-4 py-2">Start an interview</a>
-          ${next ? `<button onclick="startSession('${next.case_id}','${STATUS.voice ? 'voice' : 'text'}','${next.difficulty || 'medium'}')" class="bg-white/15 hover:bg-white/25 rounded-lg px-4 py-2">Next booked: ${esc(next.case_name)} · ${fmtTime(next.start)}</button>` : ''}</div></div>
-        <div class="grid gap-3 min-w-[260px]">${step(1, '🎙️', 'Talk to a patient', 'Voice, real personality, hides facts until you ask')}
-          ${step(2, '📋', 'Get feedback', 'What you found, missed, and how you communicated')}
-          ${step(3, '🤖', 'Your coach acts', 'Picks or creates your next patient and books it in your calendar')}</div>
-      </div></div>`;
-    $('#view').innerHTML = hero + `
-      <div class="grid md:grid-cols-3 gap-5">
-        ${card(`<div class="text-sm text-slate-500">OSCE exam</div><div class="text-3xl font-bold">${days} days</div>
-          <div class="text-sm text-slate-500 mb-3">${d.profile.exam_date} · ${d.stats.sessions_done} interviews done</div>
-          <details class="text-sm"><summary class="cursor-pointer text-sky-600">Settings</summary>
-            <label class="block mt-2">Exam date <input id="pExam" type="date" value="${d.profile.exam_date}" class="border rounded px-2 py-1 w-full"></label>
+    const upcoming = d.plan.filter(p => !p.done);
+    const row = p => `<div class="flex items-center gap-3 py-3 border-b last:border-0">
+        <div class="text-xs text-slate-500 w-24 shrink-0">${fmtTime(p.start)}</div>
+        <div class="flex-1 min-w-0"><div class="font-medium">${esc(p.case_name)} ${levelBadge(p.difficulty)}${p.peer ? ` <span class="text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">with ${esc(p.peer)}</span>` : ''}</div>
+          <div class="text-sm text-slate-500 truncate" title="${esc(p.reason)}">${esc(p.focus)}</div></div>
+        <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}','${p.difficulty || 'medium'}')">Start</button></div>`;
+    const plan = upcoming.slice(0, 3).map(row).join('') || '<div class="text-sm text-slate-400 py-2">Nothing booked yet. Do a first interview and your coach plans the rest.</div>';
+    const more = upcoming.length > 3 ? `<details class="text-sm mt-2"><summary class="cursor-pointer text-sky-600">${upcoming.length - 3} more sessions</summary>${upcoming.slice(3).map(row).join('')}</details>` : '';
+    const weakest = Object.entries(d.skill_names).filter(([k]) => d.stats.skill_avg[k] != null).sort((x, y) => d.stats.skill_avg[x[0]] - d.stats.skill_avg[y[0]]).slice(0, 3)
+      .map(([k, n]) => { const v = d.stats.skill_avg[k]; return `<div class="mb-2"><div class="flex justify-between text-sm"><span>${n}</span><span class="text-slate-500">${v}/5</span></div>${bar(v, 5, v < 2.5 ? 'bg-rose-400' : 'bg-amber-400')}</div>`; }).join('');
+    const msg = d.events.find(e => e.kind === 'message');
+    $('#view').innerHTML = `
+      <div class="rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-700 text-white p-8 mb-6 shadow">
+        <h1 class="text-3xl font-bold">${days > 0 ? `Your OSCE is in ${days} days.` : 'Practise history-taking.'}</h1>
+        <p class="text-sky-100 mt-1">Talk to a virtual patient. Your coach books what to practise next.</p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          ${next ? `<button onclick="startSession('${next.case_id}','${STATUS.voice ? 'voice' : 'text'}','${next.difficulty || 'medium'}')" class="bg-white text-sky-700 font-semibold rounded-lg px-5 py-2.5">▶ Start next: ${esc(next.case_name.replace(/ ".*?"/, ''))}</button>` : ''}
+          <a href="#/patients" class="${next ? 'bg-white/15 hover:bg-white/25' : 'bg-white text-sky-700 font-semibold'} rounded-lg px-5 py-2.5">Choose a patient</a></div></div>
+      <div class="grid md:grid-cols-5 gap-5">
+        <div class="md:col-span-3">${card(`<div class="font-semibold mb-1">Up next</div>${plan}${more}`)}</div>
+        <div class="md:col-span-2">${card(`<div class="flex items-center mb-2"><div class="font-semibold">🤖 Your coach</div>
+            <span class="ml-2 text-xs ${d.agent_running ? 'text-amber-600' : 'text-slate-400'}">${d.agent_running ? 'thinking…' : ''}</span>
+            <button class="ml-auto text-sm border rounded-lg px-3 py-1" onclick="runAgent(this)">Plan again</button></div>
+          <p class="text-sm text-slate-600 line-clamp-4" title="${msg ? esc(msg.payload.body) : ''}">${msg ? esc(msg.payload.body) : 'After your first interview I look at what you missed and book your next practice.'}</p>
+          ${weakest ? `<div class="font-semibold text-sm mt-4 mb-2">Work on</div>${weakest}` : ''}
+          <details class="text-sm mt-3"><summary class="cursor-pointer text-sky-600">Activity & settings</summary>
+            <div class="max-h-72 overflow-auto mt-2">${events}</div>
+            ${d.runs[0] ? `<details class="mt-2 text-xs"><summary class="cursor-pointer text-slate-500">Tool trace (${d.runs[0].trace.length} steps, ${d.runs[0].seconds}s)</summary>
+              <pre class="whitespace-pre-wrap bg-slate-50 p-2 rounded mt-1">${esc(d.runs[0].trace.map(t => t.type === 'tool' ? `→ ${t.name}(${JSON.stringify(t.args)})` : `💭 ${t.text}`).join('\n'))}</pre></details>` : ''}
+            <label class="block mt-3">Exam date <input id="pExam" type="date" value="${d.profile.exam_date}" class="border rounded px-2 py-1 w-full"></label>
             <label class="block mt-2">TUMonline calendar (iCal URL) <input id="pIcs" value="${esc(d.profile.calendar_ics_url)}" placeholder="https://campus.tum.de/...ical" class="border rounded px-2 py-1 w-full"></label>
-            <button class="mt-2 bg-slate-800 text-white rounded px-3 py-1" onclick="saveProfile()">Save</button></details>`)}
-        ${card(`<div class="font-semibold mb-3">Communication skills</div>${skills}`)}
-        ${card(`<div class="font-semibold mb-2">Repeatedly missed critical topics</div>${missed}
-          <div class="mt-4 text-xs text-slate-500">Subscribe to your agent-planned sessions:</div>
-          <a class="text-sm text-sky-600 break-all" href="/api/students/${STUDENT}/calendar.ics">${location.origin}/api/students/${STUDENT}/calendar.ics</a>`)}
-      </div>
-      <div class="grid md:grid-cols-2 gap-5 mt-5">
-        ${card(`<div class="flex items-center mb-2"><div class="font-semibold">Practice plan (booked by your coach)</div></div>${plan}`)}
-        ${card(`<div class="flex items-center mb-2"><div class="font-semibold">🤖 Coach agent activity</div>
-          <span class="ml-2 text-xs ${d.agent_running ? 'text-amber-600' : 'text-slate-400'}">${d.agent_running ? 'thinking…' : 'idle'}</span>
-          <button class="ml-auto text-sm border rounded-lg px-3 py-1" onclick="runAgent(this)">Wake agent now</button></div>
-          <div class="max-h-96 overflow-auto">${events}</div>
-          ${d.runs[0] ? `<details class="mt-3 text-xs"><summary class="cursor-pointer text-slate-500">Last run: tool trace (${d.runs[0].trace.length} steps, ${d.runs[0].seconds}s)</summary>
-            <pre class="whitespace-pre-wrap bg-slate-50 p-2 rounded mt-1">${esc(d.runs[0].trace.map(t => t.type === 'tool' ? `→ ${t.name}(${JSON.stringify(t.args)})` : `💭 ${t.text}`).join('\n'))}\n\n${esc(d.runs[0].final)}</pre></details>` : ''}`)}
+            <button class="mt-2 bg-slate-800 text-white rounded px-3 py-1" onclick="saveProfile()">Save</button>
+            <div class="mt-3 text-xs text-slate-500">Add your sessions to your calendar: <a class="text-sky-600 break-all" href="/api/students/${STUDENT}/calendar.ics">calendar.ics</a></div></details>`)}</div>
       </div>`;
   };
   await render();
@@ -140,7 +129,7 @@ function setLevel(l) { LEVEL = localStorage.level = l; viewPatients(); }
 async function viewPatients() {
   const cases = await api('/api/cases');
   $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
-    <p class="text-slate-500 mb-4">You only see what you'd know walking into the room. Everything else, you have to ask.</p>
+    <p class="text-slate-500 mb-4">They only tell you what you ask for.</p>
     <div class="flex flex-wrap items-center gap-2 mb-5"><span class="text-sm font-medium mr-1">Difficulty</span>
       ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
       <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
@@ -148,9 +137,8 @@ async function viewPatients() {
       <div class="text-4xl mb-2">${c.avatar || '🧑'}</div>
       <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
-      <div class="text-sm mt-2">${esc(c.setting)}</div>
-      <div class="text-xs text-slate-500 mt-2 italic">${esc(c.personality)}</div>
-      <div class="mt-2 flex gap-1 items-center"><span class="text-xs text-slate-400">designed for</span> ${levelBadge(c.recommended_level)}
+      <div class="text-sm mt-2 line-clamp-2 text-slate-600" title="${esc(c.setting)}">${esc(c.setting)}</div>
+      <div class="mt-3 flex flex-wrap gap-1 items-center">${levelBadge(c.recommended_level)}
       ${c.scenario === 'breaking_bad_news' ? '<span class="inline-block text-xs bg-rose-50 text-rose-700 rounded-full px-2 py-0.5">breaking bad news</span>' : ''}
       ${c.communication_needs ? `<span class="inline-block text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">${esc(c.communication_needs)}</span>` : ''}
       ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>
@@ -346,29 +334,28 @@ async function viewFeedback(sid) {
       <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
       ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
   const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
+  const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
+  const avatar = (await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑';
+  const todo = [...(f.missed_red_flags || []).slice(0, 2).map(x => `<li class="text-rose-600">${esc(x)}</li>`), ...(f.improvements || []).slice(0, 2).map(x => `<li>${esc(x)}</li>`)].join('');
   $('#view').innerHTML = `
-    <div class="grid md:grid-cols-3 gap-5">
-      ${card(`<div class="flex justify-between items-center"><div class="text-sm text-slate-500">Critical facts elicited</div>${levelBadge(f.difficulty)}</div><div class="text-5xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
-        <div class="text-sm text-slate-500">all facts: ${f.coverage}%${f.latency?.median_ms ? ` · patient reply median ${f.latency.median_ms} ms` : ''}</div>
-        <p class="mt-3 text-sm">${esc(f.summary)}</p>
-        <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach agent is already planning your next sessions. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
-      ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${names[k]}</span><span>${v}/5</span></div>${bar(v)}<div class="text-xs text-slate-500 mt-0.5">${esc((f.skill_comments || {})[k] || '')}</div></div>`).join('')}`, 'md:col-span-2')}
-    </div>
-    ${f.patient_voice ? `<div class="mt-5">${card(`<div class="flex items-start gap-4"><div class="text-5xl">${(await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑'}</div>
-      <div class="flex-1"><div class="font-semibold">What the patient would tell you</div><p class="mt-1 italic text-lg">“${esc(f.patient_voice)}”</p>
-      <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>`)}</div>` : ''}
-    ${trustCard(f)}
-    ${cueCard(s, f)}
+    ${card(`<div class="flex flex-wrap gap-6 items-center">
+      <div class="text-center w-36"><div class="text-6xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
+        <div class="text-sm text-slate-500">key facts found</div><div class="mt-1">${levelBadge(f.difficulty)}</div></div>
+      <div class="flex-1 min-w-[260px]">${f.patient_voice ? `<div class="flex gap-3"><div class="text-4xl">${avatar}</div><div><p class="italic text-lg">“${esc(f.patient_voice)}”</p>
+        <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
-      ${card(`<div class="font-semibold mb-2">What the patient was hiding</div>${facts}`)}
-      <div class="space-y-5">
-        ${card(`<div class="font-semibold mb-2">Strengths</div><ul class="list-disc ml-5 text-sm">${(f.strengths || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-          <div class="font-semibold mt-3 mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm">${(f.improvements || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-          ${(f.missed_red_flags || []).length ? `<div class="font-semibold mt-3 mb-2 text-rose-600">Missed red flags</div><ul class="list-disc ml-5 text-sm">${f.missed_red_flags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`)}
-        ${card(`<div class="font-semibold mb-2">Structured history (extracted from your interview)</div>${hist}
-          <details class="mt-3 text-sm"><summary class="cursor-pointer text-sky-600">Reveal examiner diagnosis</summary><p class="mt-1">${esc(f.diagnosis)}</p></details>`)}
-      </div>
-    </div>`;
+      ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
+        <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
+      ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2" title="${esc((f.skill_comments || {})[k] || '')}"><div class="flex justify-between text-sm"><span>${names[k] || k}</span><span>${v}/5</span></div>${bar(v)}</div>`).join('')}`)}
+    </div>
+    ${fold('💡 Replay: moments you could have followed up', cueCard(s, f))}
+    ${fold('📈 How the patient\'s trust changed', trustCard(f))}
+    ${fold('🔒 What the patient was hiding', facts)}
+    ${fold('📋 Details: summary, strengths, structured history, diagnosis', `<p class="text-sm">${esc(f.summary)}</p>
+      <div class="font-semibold mt-3 mb-1">Strengths</div><ul class="list-disc ml-5 text-sm">${(f.strengths || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="font-semibold mt-3 mb-1">Structured history</div>${hist}
+      <div class="font-semibold mt-3 mb-1">Examiner diagnosis</div><p class="text-sm">${esc(f.diagnosis)}</p>
+      ${f.latency?.median_ms ? `<div class="text-xs text-slate-400 mt-3">All facts: ${f.coverage}% · patient reply median ${f.latency.median_ms} ms</div>` : ''}`)}`;
 }
 
 async function playPV(sid, btn) {
@@ -385,8 +372,7 @@ function cueCard(s, f) {
     const bubble = `<div class="flex ${t.role === 'user' ? 'justify-end' : ''}"><div class="max-w-[80%] rounded-2xl px-3 py-2 text-sm ${t.role === 'user' ? 'bg-sky-600 text-white' : 'bg-slate-100'} ${cue ? 'ring-2 ring-amber-400' : ''}">${esc(t.text)}</div></div>`;
     return bubble + (cue ? `<div class="ml-4 my-1 text-sm border-l-4 border-amber-400 pl-3"><div class="text-amber-600 font-medium">💡 Missed cue: ${esc(cue.missed)}</div><div class="text-slate-600">Try: “${esc(cue.better)}”</div></div>` : '');
   }).join('');
-  return `<div class="mt-5">${card(`<div class="font-semibold mb-1">Replay: cues you could have followed</div><div class="text-xs text-slate-500 mb-3">${cues.length} moments where the patient gave you a hint.</div>
-    <div class="space-y-2 max-h-[32rem] overflow-auto pr-1">${rows}</div>`)}</div>`;
+  return `<div class="space-y-2 max-h-[32rem] overflow-auto pr-1">${rows}</div>`;
 }
 function trustCard(f) {
   const h = f.trust || []; if (!h.length) return '';
@@ -396,11 +382,10 @@ function trustCard(f) {
   const moments = [...h].filter(m => m.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 5).map(m =>
     `<div class="flex gap-2 text-sm py-1"><span class="font-semibold w-10 shrink-0 ${m.delta > 0 ? 'text-emerald-600' : 'text-rose-600'}">${m.delta > 0 ? '+' : ''}${m.delta}</span>
      <div><span class="text-slate-500">“${esc(m.said)}”</span> → ${esc(m.reason)} ${(EMO[m.emotion] || [''])[0]}</div></div>`).join('');
-  return `<div class="mt-5">${card(`<div class="flex items-center mb-2"><div class="font-semibold">How the patient's trust developed</div>
-      <span class="ml-auto text-sm text-slate-500">${start} → <b style="color:${trustColor(pts.at(-1))}">${pts.at(-1)}</b></span></div>
+  return `<div><div class="text-sm text-slate-500 mb-1">Trust ${start} → <b style="color:${trustColor(pts.at(-1))}">${pts.at(-1)}</b></div>
     <svg viewBox="0 0 ${W} ${H}" class="w-full h-28"><rect x="0" y="${y(100)}" width="${W}" height="${y(65) - y(100)}" fill="#10b98115"/><rect x="0" y="${y(35)}" width="${W}" height="${y(0) - y(35)}" fill="#f43f5e15"/>
       <polyline points="${line}" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round"/>${pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${trustColor(v)}"/>`).join('')}</svg>
-    <div class="text-xs text-slate-500 mb-2">Green zone: the patient opens up. Red zone: the patient holds back hidden facts.</div>${moments}`)}</div>`;
+    <div class="text-xs text-slate-500 mb-2">Green zone: the patient opens up. Red zone: the patient holds back hidden facts.</div>${moments}</div>`;
 }
 
 /* ---------------- Case creator ---------------- */
