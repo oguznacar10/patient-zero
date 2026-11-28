@@ -20,6 +20,15 @@ export OPENAI_API_KEY=...            # patient voice (Realtime) + text fallback
 export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=eu-west-1   # coach agent on Bedrock
 uvicorn backend.app:app --port 8000  # open http://localhost:8000
 ```
+Or put the keys in a `.env` file (copy `.env.example`); it is loaded automatically and git-ignored.
+
+Windows PowerShell:
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env; notepad .env   # paste keys
+python -m uvicorn backend.app:app --port 8000   # open http://localhost:8000
+```
 Without keys it runs in an offline mock mode.
 
 Models are routed by role (override with `LLM_PROVIDER_<ROLE>` = `openai` | `bedrock` | `openrouter`):
