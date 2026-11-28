@@ -20,7 +20,7 @@ def speak(key: str, text: str, case: dict, emotion: str = "") -> tuple[bytes, st
         return f.read_bytes(), "cache"
     style = f"{case['personality']['speech_style']} Feeling: {emotion or case['personality']['emotion']}"
     if os.getenv("ELEVENLABS_API_KEY"):
-        voice = EL_VOICES.get(case.get("id")) or EL_VOICES.get(case.get("sex"), EL_VOICES["female"])
+        voice = voice_for(case)
         r = httpx.post("https://api.elevenlabs.io/v1/text-to-dialogue", params={"output_format": "mp3_44100_128"},
                        headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]},
                        json={"inputs": [{"text": TAGS.get(emotion, "") + text, "voice_id": voice}],
@@ -34,3 +34,28 @@ def speak(key: str, text: str, case: dict, emotion: str = "") -> tuple[bytes, st
         audio, src = r.content, "openai"
     f.write_bytes(audio)
     return audio, src
+
+
+def voice_for(case: dict) -> str:
+    return EL_VOICES.get(case.get("id")) or EL_VOICES.get(case.get("sex"), EL_VOICES["female"])
+
+
+def stream(text: str, case: dict):
+    """Live patient voice: ElevenLabs v4 Turbo over the text-to-dialogue websocket, yields mp3 chunks (~100 ms model latency)."""
+    import base64
+    import json
+    from websockets.sync.client import connect
+    voice = voice_for(case)
+    uri = f"wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id={os.getenv('ELEVENLABS_LIVE_MODEL', 'eleven_v4_turbo')}&output_format=mp3_44100_128"
+    with connect(uri, open_timeout=10) as ws:
+        ws.send(json.dumps({"voices": [voice], "xi_api_key": os.environ["ELEVENLABS_API_KEY"]}))
+        ws.send(json.dumps({"inputs": [{"text": text + " ", "voice_id": voice, "new_turn": False}]}))
+        ws.send(json.dumps({"close_socket": True}))
+        while True:
+            msg = json.loads(ws.recv(timeout=30))
+            if msg.get("error"):
+                raise RuntimeError(str(msg)[:200])
+            if msg.get("audio"):
+                yield base64.b64decode(msg["audio"])
+            if msg.get("is_final"):
+                break

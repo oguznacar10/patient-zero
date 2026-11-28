@@ -233,10 +233,13 @@ function setAvatar(s) {
 }
 async function startVoice(sid) {
   const tok = await api(`/api/session/${sid}/realtime`, {method: 'POST'});
-  V = {sid, lat: [], items: {}};
+  V = {sid, lat: [], items: {}, engine: tok.engine || 'openai'};
   V.pc = new RTCPeerConnection();
   V.audio = new Audio(); V.audio.autoplay = true;
-  V.pc.ontrack = e => V.audio.srcObject = e.streams[0];
+  if (V.engine === 'elevenlabs') {
+    V.audio.onplaying = () => { markLatency(); setAvatar('speaking'); };
+    V.audio.onended = () => setAvatar('idle');
+  } else V.pc.ontrack = e => V.audio.srcObject = e.streams[0];
   V.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
   V.pc.addTrack(V.mic.getTracks()[0]);
   V.dc = V.pc.createDataChannel('oai-events');
@@ -253,9 +256,25 @@ function entry(itemId, role) {
   if (!V.items[itemId]) { V.items[itemId] = {role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
   return V.items[itemId];
 }
+const stripTags = t => (t || '').replace(/\[[^\]]{1,30}\]\s*/g, '');
+function markLatency() {
+  if (!V.tStop) return;
+  const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
+  const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`;
+}
+async function speakEL(e, text) {
+  const r = await api(`/api/session/${V.sid}/say`, {method: 'POST', body: JSON.stringify({text})});
+  if (!V) return; V.audio.src = r.url; V.audio.play().catch(() => {});
+  if (V.lastLat) e.latency_ms = V.lastLat;
+}
 function onRealtime(ev) {
   switch (ev.type) {
-    case 'input_audio_buffer.speech_started': setAvatar('listening'); break;
+    case 'response.output_text.delta': { const e = entry(ev.item_id, 'patient'); e.raw = (e.raw || '') + ev.delta; e.text = stripTags(e.raw); renderLog(); break; }
+    case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
+      renderLog(); speakEL(e, e.raw); break; }
+    case 'input_audio_buffer.speech_started':
+      if (V.engine === 'elevenlabs' && !V.audio.paused) V.audio.pause();
+      setAvatar('listening'); break;
     case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
     case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
     case 'conversation.item.input_audio_transcription.completed': {

@@ -2,11 +2,12 @@
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import os
+import uuid
 import time
 from pathlib import Path
 
 import httpx
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -16,6 +17,11 @@ from . import mood, tts, agent, casegen, feedback, llm, store
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
+VOICE_ENGINE = os.getenv("VOICE_ENGINE") or ("elevenlabs" if os.getenv("ELEVENLABS_API_KEY") else "openai")
+EL_TAGS = """
+YOUR VOICE: your words are performed by a voice actor. Start every reply with ONE short emotion or sound tag in square brackets that fits how you feel right now,
+e.g. [nervous], [sighs], [chuckles], [hesitant], [worried], [crying], [relieved], [annoyed], [whispers]. You may add one more tag mid-reply. Never describe tags in words.
+Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -125,12 +131,39 @@ def realtime_token(sid: str):
         "audio": {"input": {"transcription": {"model": TRANSCRIBE_MODEL, "language": "en"},
                             "turn_detection": {"type": "semantic_vad", "eagerness": "medium"}},
                   "output": {"voice": c.get("voice", "alloy")}}}}
+    if VOICE_ENGINE == "elevenlabs":
+        body["session"]["output_modalities"] = ["text"]
+        body["session"]["instructions"] += EL_TAGS
+        del body["session"]["audio"]["output"]
     r = httpx.post("https://api.openai.com/v1/realtime/client_secrets", json=body,
                    headers={"Authorization": f"Bearer {key}"}, timeout=20)
     if r.status_code >= 400:
         raise HTTPException(502, f"OpenAI realtime error: {r.text[:300]}")
     d = r.json()
-    return {"client_secret": d.get("value") or d.get("client_secret", {}).get("value"), "model": REALTIME_MODEL}
+    return {"client_secret": d.get("value") or d.get("client_secret", {}).get("value"), "model": REALTIME_MODEL, "engine": VOICE_ENGINE}
+
+
+_SAY: dict[str, tuple[str, str]] = {}
+
+
+class SayIn(BaseModel):
+    text: str
+
+
+@app.post("/api/session/{sid}/say")
+def say(sid: str, b: SayIn):
+    s = _session(sid)
+    key = uuid.uuid4().hex[:12]
+    _SAY[key] = (s["case_id"], b.text)
+    return {"url": f"/api/say/{key}.mp3"}
+
+
+@app.get("/api/say/{key}.mp3")
+def say_audio(key: str):
+    if key not in _SAY:
+        raise HTTPException(404)
+    case_id, text = _SAY.pop(key)
+    return StreamingResponse(tts.stream(text, get_case(case_id)), media_type="audio/mpeg")
 
 
 @app.post("/api/session/{sid}/chat")
