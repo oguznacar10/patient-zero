@@ -78,7 +78,7 @@ def test_overrides_prompt_voice_and_first_message():
         assert "Start the conversation with" not in p
         assert c["diagnosis"] not in p
         assert o["agent"]["firstMessage"] == c["opening_line"]
-        assert o["tts"]["voiceId"] == tts.voice_for(c)
+        assert o["tts"]["voiceId"] == (face.FACE_VOICES.get(c["id"]) or tts.voice_for(c))
     easy = face.build_overrides(load_cases()["gerd_brandl"], "easy")["agent"]["prompt"]["prompt"]
     assert "HOW OPEN YOU ARE" not in easy
 
