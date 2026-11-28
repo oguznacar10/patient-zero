@@ -105,7 +105,7 @@ def main():
     a = ap.parse_args()
     cases = load_cases()
     ids = a.cases.split(",") if a.cases else list(cases)
-    out = [eval_case(cases[i], args.difficulty) for i in ids]
+    out = [eval_case(cases[i], a.difficulty) for i in ids]
     json.dump(out, open(a.out, "w"), indent=2)
     print(f"{'case':22} {'no_volunt.':>10} {'disclosed':>9} {'invented':>8} {'contra':>6} {'jargon':>6} {'lat_med':>8}")
     for r in out:
