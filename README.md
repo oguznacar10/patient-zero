@@ -20,7 +20,17 @@ export OPENAI_API_KEY=...            # patient voice (Realtime) + text fallback
 export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=eu-west-1   # coach agent on Bedrock
 uvicorn backend.app:app --port 8000  # open http://localhost:8000
 ```
-Without keys it runs in an offline mock mode. Optional: `BEDROCK_MODEL_ID`, `OPENAI_MODEL`, `OPENAI_REALTIME_MODEL`, `LLM_PROVIDER`, `AGENT_INTERVAL_S`.
+Without keys it runs in an offline mock mode.
+
+Models are routed by role (override with `LLM_PROVIDER_<ROLE>` = `openai` | `bedrock` | `openrouter`):
+
+| Role | Default | Why |
+|---|---|---|
+| Voice patient | OpenAI `gpt-realtime-mini` (`OPENAI_REALTIME_MODEL`) | speech-to-speech, low latency, interruptions |
+| Text patient, feedback | OpenAI `gpt-4.1-mini` (`OPENAI_MODEL`) | fewest invented facts in our eval |
+| Coach agent, case creator | Bedrock `eu.anthropic.claude-haiku-5-5` (`BEDROCK_MODEL_ID`) | tool use, runs on Reply's AWS |
+
+Every LLM call is logged to `data/usage.jsonl` (tokens per provider/model); totals at `GET /api/usage`.
 
 ## Evaluate
 
@@ -28,6 +38,14 @@ Without keys it runs in an offline mock mode. Optional: `BEDROCK_MODEL_ID`, `OPE
 python -m pytest -q tests
 python -m scripts.eval_patient      # no volunteering, disclosure, invented facts, contradictions, jargon, latency per case
 ```
+
+Latest run (3 patients, ~20 scripted questions each, judged by a separate LLM call):
+
+| Case | No volunteering | Facts disclosed when asked | Invented | Contradictions | Jargon | Median latency (text) |
+|---|---|---|---|---|---|---|
+| Gerd Brandl | 100% | 88% | 0 | 0 | 0 | 694 ms |
+| Lukas Meier | 100% | 86% | 0 | 0 | 0 | 725 ms |
+| Sabine Hoffmann | 100% | 100% | 0 | 0 | 0 | 854 ms |
 
 ## Layout
 `backend/` FastAPI (patient engine, feedback, agent, case creator, SQLite store) · `frontend/` single-page UI · `cases/` hand-written patients · `scripts/eval_patient.py` evaluation.
