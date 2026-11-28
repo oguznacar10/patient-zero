@@ -387,25 +387,38 @@ function setTalkMode(k) {
   applyMic();
 }
 function bindTalk() {
+  if (prevOn) unbindTalk(prevOn);
   const tag = e => e.target && e.target.tagName;
   V.on = {
     keydown: e => {
-      if (keyStartsTalk({key: e.key, repeat: e.repeat, tag: tag(e), mode: V.talkMode})) { e.preventDefault(); holdSet('key', true); }
+      if (keyStartsTalk({key: e.key, repeat: e.repeat, tag: tag(e), mode: V.talkMode, editable: !!(e.target && e.target.isContentEditable), talkBtn: !!(e.target && e.target.id === 'talkBtn')})) { e.preventDefault(); holdSet('key', true); }
       else if (V.held.key && e.key === ' ') e.preventDefault();
     },
     keyup: e => { if (V.held.key && keyEndsTalk({key: e.key, mode: V.talkMode})) { e.preventDefault(); holdSet('key', false); } },
-    blur: () => { V.held = {ptr: false, key: false}; V.talking = false; applyMic(); }};
+    blur: () => { V.held = {ptr: false, key: false}; V.talking = false; applyMic(); },
+    hide: () => { if (document.hidden) V.on.blur(); },
+    menu: e => e.preventDefault()};
   document.addEventListener('keydown', V.on.keydown); document.addEventListener('keyup', V.on.keyup); window.addEventListener('blur', V.on.blur);
-  const t = $('#talkBtn'); if (!t) return;
+  document.addEventListener('visibilitychange', V.on.hide);
+  // The idle status line says "just speak"; in hold mode it must say how.
+  const vs = $('#vstate');
+  if (vs) { V.on.obs = new MutationObserver(() => { if (V && V.talkMode === 'hold' && vs.textContent.startsWith('Your turn')) vs.textContent = 'Your turn – hold the button or Space'; });
+    V.on.obs.observe(vs, {childList: true, characterData: true, subtree: true}); }
+  prevOn = V.on;
+  const t = $('#talkBtn'); if (!t) return; V.on.btn = t;
+  t.addEventListener('contextmenu', V.on.menu);
   V.on.down = e => { e.preventDefault(); try { t.setPointerCapture(e.pointerId); } catch (x) {} holdSet('ptr', true); };
   V.on.up = () => holdSet('ptr', false);
   t.addEventListener('pointerdown', V.on.down);
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => t.addEventListener(n, V.on.up));
+  ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(n => t.addEventListener(n, V.on.up));
 }
-function unbindTalk() {
-  if (!V || !V.on) return;
-  document.removeEventListener('keydown', V.on.keydown); document.removeEventListener('keyup', V.on.keyup); window.removeEventListener('blur', V.on.blur);
-  const t = $('#talkBtn'); if (t) { t.removeEventListener('pointerdown', V.on.down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => t.removeEventListener(n, V.on.up)); }
+let prevOn = null;
+function unbindTalk(on) {
+  on = on || (V && V.on); if (!on) return;
+  document.removeEventListener('keydown', on.keydown); document.removeEventListener('keyup', on.keyup); window.removeEventListener('blur', on.blur);
+  document.removeEventListener('visibilitychange', on.hide); if (on.obs) on.obs.disconnect();
+  const t = on.btn; if (t) { t.removeEventListener('pointerdown', on.down); t.removeEventListener('contextmenu', on.menu); ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(n => t.removeEventListener(n, on.up)); }
+  if (prevOn === on) prevOn = null;
 }
 function stopVoice() {
   if (!V) return; clearInterval(V.saver); unbindTalk();

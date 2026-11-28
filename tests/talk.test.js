@@ -12,7 +12,6 @@ test('mode defaults to hold', () => {
 
 test('space starts talking in hold mode', () => {
   assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag: 'BODY', mode: 'hold'}), true);
-  assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag: 'BUTTON', mode: 'hold'}), true);
 });
 
 test('other keys do not start talking', () => {
@@ -46,4 +45,15 @@ test('mic track follows hold, open and mute', () => {
   assert.strictEqual(micEnabled({mode: 'hold', muted: true, talking: true}), false);
   assert.strictEqual(micEnabled({mode: 'open', muted: false, talking: false}), true);
   assert.strictEqual(micEnabled({mode: 'open', muted: true, talking: false}), false);
+});
+
+test('space keeps its click on buttons and links, except the talk button', () => {
+  for (const tag of ['BUTTON', 'A', 'button'])
+    assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag, mode: 'hold'}), false);
+  assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag: 'BUTTON', mode: 'hold', talkBtn: true}), true);
+});
+
+test('space in a contenteditable element types a space', () => {
+  assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag: 'DIV', mode: 'hold', editable: true}), false);
+  assert.strictEqual(keyStartsTalk({key: ' ', repeat: false, tag: 'DIV', mode: 'hold', editable: false}), true);
 });
