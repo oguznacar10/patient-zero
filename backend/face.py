@@ -65,6 +65,10 @@ def max_seconds() -> int:
         return 170
 
 
+# Voices picked by ear for the live face (full ElevenLabs model); other cases keep tts.voice_for.
+FACE_VOICES = {"felix_schroeder": "wWWn96OtTHu1sn8SRGEr"}
+
+
 def build_overrides(case: dict, difficulty: str) -> dict:
     opening = case["opening_line"]
     prompt = instructions(case, "voice", difficulty).replace(
@@ -72,7 +76,7 @@ def build_overrides(case: dict, difficulty: str) -> dict:
     prompt += TAG_RULE
     if difficulty != "easy":
         prompt += TRUST_RULES
-    return {"agent": {"prompt": {"prompt": prompt}, "firstMessage": opening}, "tts": {"voiceId": tts.voice_for(case)}}
+    return {"agent": {"prompt": {"prompt": prompt}, "firstMessage": opening}, "tts": {"voiceId": FACE_VOICES.get(case.get("id")) or tts.voice_for(case)}}
 
 
 def mint(case: dict, difficulty: str, http=None) -> str:
