@@ -6,7 +6,7 @@
   "occupation": "Bus driver at an MVG depot in Munich",
   "voice": "ash",
   "avatar": "🚌",
-  "setting": "Internal medicine outpatient clinic, TUM Klinikum rechts der Isar. Referred by his GP for a second opinion. He came because his wife insisted.",
+  "setting": "GP practice, Munich. Gerd came in because his wife insisted.",
   "opening_line": "Morning. Honestly, it's probably nothing. My wife made me come.",
   "personality": {
     "summary": "Downplayer with dry humour. Stoic Bavarian working man who hates fuss and doctors.",
@@ -172,12 +172,5 @@
     "Recognise red flags"
   ],
   "recommended_level": "medium",
-  "area": "general_medicine",
-  "referral": {
-    "from": "Dr. Julia Hartmann, GP practice, Munich-Giesing",
-    "letter": "Dear colleague, Mr Brandl (58), bus driver, smoker, hypertension. Chest tightness on exertion for several weeks. Resting ECG: sinus rhythm, no acute changes. Diagnosis: suspected stable angina pectoris. Please assess and arrange further cardiac work-up.",
-    "prior_diagnosis": "Suspected stable angina pectoris",
-    "correct": true,
-    "patient_view": "Your GP did an ECG, said the heart might not be getting enough blood when you exert yourself, and sent you to the hospital clinic. You think she is overreacting."
-  }
+  "area": "general_medicine"
 }

@@ -38,7 +38,7 @@ async function viewHome() {
   $('#view').innerHTML = `<div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
     <div class="text-6xl mb-3">🩺</div>
     <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">Patient Zero</h1>
-    <p class="text-slate-500 mt-3 text-lg">Another doctor already made a diagnosis. Talk to the patient. Were they right?</p>
+    <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p>
     <div class="w-full max-w-md mt-10">
       <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
       <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
@@ -138,7 +138,7 @@ async function viewPatients() {
   const AREA = {orthopaedics: '🦴 Orthopaedics', dermatology: '🔬 Dermatology', general_medicine: '🩺 General medicine'};
   cases.sort((a, b) => Object.keys(AREA).indexOf(a.area) - Object.keys(AREA).indexOf(b.area));
   $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
-    <p class="text-slate-500 mb-4">Another doctor already gave a diagnosis. Take the history and decide: were they right?</p>
+    <p class="text-slate-500 mb-4">They only tell you what you ask for. Some come with another doctor's diagnosis: were they right?</p>
     <div class="flex flex-wrap items-center gap-2 mb-5"><span class="text-sm font-medium mr-1">Difficulty</span>
       ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
       <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
@@ -148,6 +148,7 @@ async function viewPatients() {
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
       <div class="text-sm mt-2 line-clamp-2 text-slate-600" title="${esc(c.setting)}">${esc(c.setting)}</div>
       <div class="mt-3 flex flex-wrap gap-1 items-center">${c.area ? `<span class="inline-block text-xs bg-slate-100 text-slate-700 rounded-full px-2 py-0.5">${AREA[c.area] || c.area}</span>` : ''}${levelBadge(c.recommended_level)}
+      ${c.referral ? '<span class="inline-block text-xs bg-amber-50 text-amber-800 rounded-full px-2 py-0.5">📄 second opinion</span>' : ''}
       ${c.scenario === 'breaking_bad_news' ? '<span class="inline-block text-xs bg-rose-50 text-rose-700 rounded-full px-2 py-0.5">breaking bad news</span>' : ''}
       ${c.communication_needs ? `<span class="inline-block text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">${esc(c.communication_needs)}</span>` : ''}
       ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>

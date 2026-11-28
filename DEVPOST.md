@@ -4,10 +4,10 @@
 Medical students learn history-taking with paid actors. Slots are rare ("Tue 10:00, 20 min, fully booked"), so most students walk into their OSCE having interviewed a simulated patient only a few times.
 
 ## What it does
-**One scenario, done well: the second opinion.** Every patient arrives with a referral letter from another doctor who already made a diagnosis. Sometimes it is right, sometimes it is a classic mistake. The student talks to the patient out loud, in English, takes the history and then decides: *I agree* or *I disagree, it is X, because...*. We focus on three areas with two patients each:
-- **Orthopaedics:** Felix (24, boulderer), "wrist sprain" with a normal X-ray, is really a scaphoid fracture. Markus (52) arrives angry after being sent home with "a pulled muscle" and has cauda equina red flags he doesn't mention.
-- **Dermatology:** Monika (49) was told her mole is harmless; it has grown, has an irregular edge, three colours and bled. Thomas (41) has erythema migrans and the GP was right, but he hasn't taken his antibiotics because of internet forums and wants a blood test he doesn't need.
-- **General medicine:** Gerd (58) really has stable angina, so agreeing is correct. Helga (71) was told "gastritis" but has an atypical heart attack, and she hides her drinking.
+The student talks to a patient out loud, in English, and takes the history. We focus on three areas with two patients each. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor who already made a diagnosis, sometimes right, sometimes a classic mistake. The student then decides: *I agree* or *I disagree, it is X, because...*.
+- **Orthopaedics:** Felix (24, boulderer) was told "wrist sprain" after a normal X-ray, but it's a scaphoid fracture (second opinion). Markus (52) arrives angry after a 4-hour wait and has cauda equina red flags he doesn't mention.
+- **Dermatology:** Monika (49) was told her mole is harmless, but it has grown, has an irregular edge, three colours and bled (second opinion). Thomas (41) has erythema migrans and the GP was right, but he hasn't taken his antibiotics because of internet forums and wants a blood test he doesn't need (second opinion).
+- **General medicine:** Gerd (58) downplays exertional chest tightness (stable angina). Helga (71) blames the pork roast for an atypical heart attack and hides her drinking.
 
 What makes the patients believable (Avelios):
 - **Hidden, medically consistent case records:** facts come out only when asked, in lay words, never invented or contradicted.

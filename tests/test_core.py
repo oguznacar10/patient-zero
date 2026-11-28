@@ -30,7 +30,9 @@ def test_second_opinion_cases():
     cases = load_cases()
     areas = {c["area"] for c in cases.values() if not c.get("generated")}
     assert areas == {"orthopaedics", "dermatology", "general_medicine"}
-    for c in cases.values():
+    so = [c for c in cases.values() if c.get("referral")]
+    assert {c["referral"]["correct"] for c in so} == {True, False}
+    for c in so:
         r = c["referral"]
         assert r["prior_diagnosis"] and r["letter"] and isinstance(r["correct"], bool)
         assert "correct" not in (public_case(c)["referral"] or {})

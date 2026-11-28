@@ -137,12 +137,5 @@
   "extra_skills": [
     "de_escalation"
   ],
-  "area": "orthopaedics",
-  "referral": {
-    "from": "Emergency department, TUM Klinikum rechts der Isar (discharge letter, 3 days ago)",
-    "letter": "Discharge letter: Mr Vogel (52), electrician, low back pain after lifting a cable drum. Neurological exam: no deficit documented. Diagnosis: acute lumbar muscle strain. Ibuprofen 400 mg three times daily, keep active. Return if worse.",
-    "prior_diagnosis": "Acute lumbar muscle strain",
-    "correct": false,
-    "patient_view": "Three days ago a doctor in this emergency department said it was a pulled muscle and sent you home with ibuprofen."
-  }
+  "area": "orthopaedics"
 }

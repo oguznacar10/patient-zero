@@ -5,18 +5,17 @@ hackaTUM 2026 · Tracks: **Avelios** (Virtual Interview Patient) + **Reply** (Cr
 Medical students need to practise history-taking, but simulated-patient actors are scarce. Patient Zero gives every student
 a patient to talk to at 11 pm, and a coach agent that decides on its own what they should practise next.
 
-**One scenario: the second opinion.** Every patient arrives with a referral letter from another doctor who already made a diagnosis.
-Sometimes it is right, sometimes it is wrong. The student takes the history, then decides: *I agree* or *I disagree, it is X, because...*.
-Three areas, two patients each:
+Three areas, two patients each. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor
+who already made a diagnosis, sometimes right, sometimes wrong. The student takes the history, then decides: *I agree* or *I disagree, it is X, because...*.
 
-| Area | Patient | Previous diagnosis | Truth |
+| Area | Patient | Type | Truth |
 |---|---|---|---|
-| Orthopaedics | Felix Schröder, 24, boulderer | Wrist sprain | Scaphoid fracture (wrong) |
-| Orthopaedics | Markus Vogel, 52, electrician, angry | Lumbar muscle strain | Cauda equina syndrome (wrong) |
-| Dermatology | Monika Seidl, 49, landscape gardener | Harmless mole | Melanoma (wrong) |
-| Dermatology | Thomas Reiter, 41, forestry worker | Erythema migrans, doxycycline | Correct (agree, no blood test needed) |
-| General medicine | Gerd Brandl, 58, bus driver | Stable angina | Correct |
-| General medicine | Helga Wimmer, 71, retired | Gastritis | Atypical heart attack (wrong) |
+| Orthopaedics | Felix Schröder, 24, boulderer | Second opinion: "wrist sprain" | Scaphoid fracture (previous doctor wrong) |
+| Orthopaedics | Markus Vogel, 52, electrician, angry | History-taking, de-escalation | Cauda equina syndrome |
+| Dermatology | Monika Seidl, 49, landscape gardener | Second opinion: "harmless mole" | Melanoma (previous doctor wrong) |
+| Dermatology | Thomas Reiter, 41, forestry worker | Second opinion: erythema migrans, doxycycline | Previous doctor right; no blood test needed |
+| General medicine | Gerd Brandl, 58, bus driver | History-taking | Stable angina |
+| General medicine | Helga Wimmer, 71, retired | History-taking, Extreme | Atypical heart attack |
 
 | Part | Track | What it does |
 |---|---|---|
