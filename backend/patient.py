@@ -8,8 +8,8 @@ CASE_DIRS = [ROOT / "cases", ROOT / "data" / "cases_generated"]
 DISCLOSURE_RULES = {
     "volunteer": "You may mention this on your own early in the conversation.",
     "ask": "Only reveal this when the student asks about this topic.",
-    "ask_specific": "Only reveal this when the student asks a specific, direct question about it. "
-                    "If they only ask vaguely, give the FIRST ANSWER (or stay vague) instead.",
+    "ask_specific": "Hidden fact. The first time the topic comes up, give only the FIRST ANSWER (or stay vague). "
+                    "Reveal the full SAY text only when the student follows up and digs deeper (asks how much, how often, how long, or presses gently).",
 }
 
 
