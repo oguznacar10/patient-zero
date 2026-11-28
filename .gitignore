@@ -6,3 +6,4 @@ data/cases_generated/
 *.pyc
 data/usage.jsonl
 data/eval.json
+data/eval_*.json
