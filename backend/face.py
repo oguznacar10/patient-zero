@@ -66,7 +66,15 @@ def max_seconds() -> int:
 
 
 # Voices picked by ear for the live face (full ElevenLabs model); other cases keep tts.voice_for.
-FACE_VOICES = {"felix_schroeder": "wWWn96OtTHu1sn8SRGEr"}
+FACE_VOICES = {
+    "felix_schroeder": "wWWn96OtTHu1sn8SRGEr",  # Hale v3 - Expressive
+    "gerd_brandl": "wAGzRVkxKEs8La0lmdrE",  # Sully
+    "helga_wimmer": "5u41aNhyCU6hXOcjPPv0",  # Carol - Relatable, Real, Cool, Senior
+    "jonas_becker": "UgBBYS2sOqTuMpoF3BR0",  # Mark - Natural Conversations
+    "markus_vogel": "c6SfcYrb2t09NHXiT80T",  # Jarnathan - warm, confident, versatile
+    "monika_seidl": "dMyQqiVXTU80dDl2eNK8",  # Eryn - Natural, Conversational
+    "thomas_reiter": "7EzWGsX10sAS4c9m9cPf",  # Jack John - Natural
+}
 
 
 def build_overrides(case: dict, difficulty: str) -> dict:
