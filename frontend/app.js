@@ -206,6 +206,9 @@ async function viewRoom(sid) {
           <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div></div>
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
+        ${mode === 'voice' ? `<div class="mt-3 flex items-center gap-2"><span class="text-sm font-medium">Mic</span>
+          ${['hold', 'open'].map(k => `<button id="mode_${k}" onclick="setTalkMode('${k}')" class="text-sm rounded-full px-3 py-1 border">${k === 'hold' ? 'Hold to talk' : 'Open mic'}</button>`).join('')}</div>
+          <button id="talkBtn" class="mt-3 w-full rounded-lg py-3 text-sm border select-none touch-none"></button>` : ''}
         ${mode === 'voice' ? `<button id="muteBtn" class="mt-3 border rounded-lg px-3 py-1 text-sm" onclick="toggleMute()">Mute mic</button>` : ''}
         <button class="mt-6 w-full bg-emerald-600 text-white rounded-lg py-2" onclick="${c.referral ? `askOpinion('${sid}')` : `endSession('${sid}')`}">${c.referral ? 'End interview & give second opinion' : 'End interview & get feedback'}</button>
       </div>`)}
@@ -276,7 +279,7 @@ function setAvatar(s) {
 }
 async function startVoice(sid) {
   const tok = await api(`/api/session/${sid}/realtime`, {method: 'POST'});
-  V = {sid, lat: [], items: {}, engine: tok.engine || 'openai'};
+  V = {sid, lat: [], items: {}, engine: tok.engine || 'openai', talkMode: talkMode(localStorage.talkMode), held: {ptr: false, key: false}, talking: false, muted: false};
   V.pc = new RTCPeerConnection();
   V.audio = new Audio(); V.audio.autoplay = true;
   if (V.engine === 'elevenlabs') {
@@ -284,6 +287,7 @@ async function startVoice(sid) {
     V.audio.onended = () => setAvatar('idle');
   } else V.pc.ontrack = e => V.audio.srcObject = e.streams[0];
   V.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+  applyMic(); bindTalk();
   V.pc.addTrack(V.mic.getTracks()[0]);
   V.dc = V.pc.createDataChannel('oai-events');
   V.dc.onopen = () => { V.dc.send(JSON.stringify({type: 'response.create'})); setAvatar('thinking'); };
@@ -365,9 +369,46 @@ function onRealtime(ev) {
       T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
   }
 }
-function toggleMute() { if (!V) return; const t = V.mic.getTracks()[0]; t.enabled = !t.enabled; $('#muteBtn').textContent = t.enabled ? 'Mute mic' : 'Unmute mic'; }
+function toggleMute() { if (!V) return; V.muted = !V.muted; applyMic(); $('#muteBtn').textContent = V.muted ? 'Unmute mic' : 'Mute mic'; }
+// Hold to talk: a disabled track sends silence, so the server's own turn detection ends the turn on release.
+function applyMic() {
+  if (V && V.mic) V.mic.getTracks()[0].enabled = micEnabled({mode: V.talkMode, muted: V.muted, talking: V.talking});
+  const mode = V ? V.talkMode : talkMode(localStorage.talkMode), on = V && V.talking;
+  ['hold', 'open'].forEach(k => { const b = $('#mode_' + k); if (b) b.className = `text-sm rounded-full px-3 py-1 border ${k === mode ? 'bg-sky-600 text-white border-transparent font-semibold' : ''}`; });
+  const t = $('#talkBtn'); if (!t) return;
+  t.classList.toggle('hidden', mode !== 'hold');
+  t.className = `mt-3 w-full rounded-lg py-3 text-sm border select-none touch-none ${mode !== 'hold' ? 'hidden ' : ''}${on ? 'bg-emerald-600 text-white border-transparent font-semibold' : ''}`;
+  t.textContent = on ? '🎙️ Listening… let go to send' : '🎙️ Hold this button or Space to talk';
+}
+function holdSet(src, on) { if (!V) return; V.held[src] = on; V.talking = V.held.ptr || V.held.key; applyMic(); }
+function setTalkMode(k) {
+  localStorage.talkMode = k;
+  if (V) { V.talkMode = k; V.held = {ptr: false, key: false}; V.talking = false; }
+  applyMic();
+}
+function bindTalk() {
+  const tag = e => e.target && e.target.tagName;
+  V.on = {
+    keydown: e => {
+      if (keyStartsTalk({key: e.key, repeat: e.repeat, tag: tag(e), mode: V.talkMode})) { e.preventDefault(); holdSet('key', true); }
+      else if (V.held.key && e.key === ' ') e.preventDefault();
+    },
+    keyup: e => { if (V.held.key && keyEndsTalk({key: e.key, mode: V.talkMode})) { e.preventDefault(); holdSet('key', false); } },
+    blur: () => { V.held = {ptr: false, key: false}; V.talking = false; applyMic(); }};
+  document.addEventListener('keydown', V.on.keydown); document.addEventListener('keyup', V.on.keyup); window.addEventListener('blur', V.on.blur);
+  const t = $('#talkBtn'); if (!t) return;
+  V.on.down = e => { e.preventDefault(); try { t.setPointerCapture(e.pointerId); } catch (x) {} holdSet('ptr', true); };
+  V.on.up = () => holdSet('ptr', false);
+  t.addEventListener('pointerdown', V.on.down);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => t.addEventListener(n, V.on.up));
+}
+function unbindTalk() {
+  if (!V || !V.on) return;
+  document.removeEventListener('keydown', V.on.keydown); document.removeEventListener('keyup', V.on.keyup); window.removeEventListener('blur', V.on.blur);
+  const t = $('#talkBtn'); if (t) { t.removeEventListener('pointerdown', V.on.down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => t.removeEventListener(n, V.on.up)); }
+}
 function stopVoice() {
-  if (!V) return; clearInterval(V.saver);
+  if (!V) return; clearInterval(V.saver); unbindTalk();
   try { V.mic.getTracks().forEach(t => t.stop()); V.pc.close(); } catch (e) {}
   V = null;
 }
