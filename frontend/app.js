@@ -307,8 +307,18 @@ function markLatency() {
 }
 async function speakEL(e, text) {
   const r = await api(`/api/session/${V.sid}/say`, {method: 'POST', body: JSON.stringify({text})});
-  if (!V) return; V.audio.src = r.url; V.audio.play().catch(() => {});
+  if (!V) return; V.audio.src = r.url; V.playing = e; V.audio.play().catch(() => {});
   if (V.lastLat) e.latency_ms = V.lastLat;
+}
+// The Realtime conversation still holds the full reply text, so a system note tells the patient what was actually heard.
+function cutReply() {
+  const e = V.playing; V.playing = null; if (!e || !e.raw) return;
+  const heard = heardPart(e.raw, V.audio.currentTime); if (heard === e.raw) return;
+  const said = stripTags(heard).replace(/[\s.,;:!?-]+$/, '');
+  e.text = said ? said + '...' : ''; renderLog();
+  const note = said ? `The student talked over you. Of your last reply they heard only: "${said}..." The rest was never said aloud: treat it as unsaid.`
+    : 'The student talked over you before you said anything. None of your last reply was heard: treat it as unsaid.';
+  if (V.dc.readyState === 'open') V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: note}]}}));
 }
 function onRealtime(ev) {
   switch (ev.type) {
@@ -316,7 +326,7 @@ function onRealtime(ev) {
     case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
       renderLog(); speakEL(e, e.raw); break; }
     case 'input_audio_buffer.speech_started':
-      if (V.engine === 'elevenlabs' && !V.audio.paused) V.audio.pause();
+      if (V.engine === 'elevenlabs' && !V.audio.paused) { V.audio.pause(); cutReply(); }
       setAvatar('listening'); break;
     case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
     case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
