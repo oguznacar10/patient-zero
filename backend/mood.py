@@ -46,7 +46,8 @@ def new_guard(difficulty: str) -> dict:
 
 def step_guard(g: dict, event: str, needs_met: list, needs_violated: list, turn: int) -> dict:
     """Pure guard transition. A violation or rupture moves one step toward closed and opens a rupture record; while it is open the
-    guard stays at or below wary and positive moves count half; a repair closes the record without moving the step."""
+    guard stays at or below wary and positive moves count half; a repair, or the second sincere turn (the patient prompt's
+    rule), closes the record."""
     g = {"step": g.get("step", "neutral"), "rupture": g.get("rupture"), "credit": float(g.get("credit", 0.0))}
     i = STEPS.index(g["step"]) if g["step"] in STEPS else STEPS.index("neutral")
     if event == "repair" and g["rupture"]:
@@ -59,10 +60,12 @@ def step_guard(g: dict, event: str, needs_met: list, needs_violated: list, turn:
             g["rupture"] = {"turn": turn, "event": event if event in NEGATIVE else "need_violated"}
     elif positive:
         g["credit"] += 0.5 if g["rupture"] else 1.0
+        if g["rupture"] and g["credit"] >= 1:
+            g["rupture"] = None
         while g["credit"] >= 1:
             i, g["credit"] = i + 1, g["credit"] - 1
     cap = STEPS.index("wary") if g["rupture"] else len(STEPS) - 1
-    if i >= cap:
+    if i > cap or (i == cap and not g["rupture"]):
         i, g["credit"] = cap, 0.0
     g["step"] = STEPS[i]
     return g

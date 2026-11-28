@@ -47,12 +47,21 @@ def test_open_rupture_caps_at_wary_and_halves_positive_moves():
     r = {"turn": 2, "event": "rupture"}
     assert mood.step_guard(g("open"), "rupture", [], [], 2)["step"] == "wary"
     one = mood.step_guard(g("closed", r), "need_met", ["time"], [], 3)
-    assert one["step"] == "closed" and one["credit"] == 0.5
+    assert one["step"] == "closed" and one["credit"] == 0.5 and one["rupture"]
     two = mood.step_guard(one, "need_met", ["time"], [], 4)
     assert two["step"] == "wary"
-    for t in range(5, 9):
-        two = mood.step_guard(two, "need_met", ["time"], [], t)
-        assert two["step"] == "wary"
+    assert mood.step_guard(g("open", r), "none", [], [], 3)["step"] == "wary"
+
+
+def test_second_sincere_turn_ends_the_rupture_like_the_prompt_says():
+    r = {"turn": 2, "event": "rupture"}
+    st = mood.step_guard(g("wary", r), "need_met", ["time"], [], 3)
+    assert st["step"] == "wary" and st["rupture"]
+    st = mood.step_guard(st, "need_met", ["time"], [], 4)
+    assert st["rupture"] is None and st["step"] == "neutral"
+    assert mood.step_guard(st, "need_met", ["time"], [], 5)["step"] == "open"
+    st = mood.step_guard(st, "rupture", [], [], 6)
+    assert st["step"] == "wary" and st["rupture"]["turn"] == 6
 
 
 def test_repair_lifts_the_cap_without_moving():
