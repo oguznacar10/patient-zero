@@ -29,7 +29,7 @@ def test_feedback_finalize_scores():
 def test_second_opinion_cases():
     cases = load_cases()
     areas = {c["area"] for c in cases.values() if not c.get("generated")}
-    assert areas == {"orthopaedics", "dermatology", "general_medicine"}
+    assert areas == {"orthopaedics", "dermatology", "internal_medicine"}
     so = [c for c in cases.values() if c.get("referral")]
     assert {c["referral"]["correct"] for c in so} == {True, False}
     for c in so:

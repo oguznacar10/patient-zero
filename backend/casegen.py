@@ -18,7 +18,7 @@ Given a brief, return ONE case as JSON with exactly this shape:
  "facts": [{"id": short_snake, "topic": str, "critical": bool, "truth": clinical fact, "lay": how the patient says it (lay words, in character),
             "first_answer": optional vague/downplayed answer, "disclosure": "volunteer"|"ask"|"ask_specific"}],
  "pertinent_negatives": [str], "diagnosis": str (examiner only; say whether the previous doctor's diagnosis is CORRECT or WRONG and why), "learning_objectives": [str],
- "area": "orthopaedics"|"dermatology"|"general_medicine",
+ "area": "orthopaedics"|"dermatology"|"internal_medicine",
  "referral": {"from": "Dr. <name>, <GP practice or department>, Munich", "letter": "3-4 sentence referral or discharge letter in doctor's language, containing the previous diagnosis and what was done",
               "prior_diagnosis": str, "correct": bool, "patient_view": "what the patient was told, in second person ('Your GP said...')"}}
 SECOND OPINION: the patient was already seen by another doctor who made a diagnosis (the referral). The student gives a second opinion.
@@ -65,7 +65,7 @@ LEVEL_BRIEF = {
 }
 
 
-AREAS = {"orthopaedics": "Orthopaedics / trauma", "dermatology": "Dermatology", "general_medicine": "General / internal medicine"}
+AREAS = {"orthopaedics": "Orthopaedics / trauma", "dermatology": "Dermatology", "internal_medicine": "Internal medicine"}
 
 
 def generate(brief: str, author: str = "teacher", difficulty: str = "medium", area: str | None = None, prior_correct: bool | None = None) -> dict:
@@ -95,7 +95,7 @@ def generate(brief: str, author: str = "teacher", difficulty: str = "medium", ar
     c.setdefault("pertinent_negatives", [])
     c.setdefault("learning_objectives", [])
     if c.get("area") not in AREAS:
-        c["area"] = area if area in AREAS else "general_medicine"
+        c["area"] = area if area in AREAS else "internal_medicine"
     r = c.get("referral") or {}
     if not all(r.get(k) for k in ("from", "letter", "prior_diagnosis", "patient_view")):
         c.pop("referral", None)

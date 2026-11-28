@@ -14,15 +14,15 @@ who already made a diagnosis, sometimes right, sometimes wrong. The student take
 | Orthopaedics | Markus Vogel, 52, electrician, angry | History-taking, de-escalation | Cauda equina syndrome |
 | Dermatology | Monika Seidl, 49, landscape gardener | Second opinion: "harmless mole" | Melanoma (previous doctor wrong) |
 | Dermatology | Thomas Reiter, 41, forestry worker | Second opinion: erythema migrans, doxycycline | Previous doctor right; no blood test needed |
-| General medicine | Gerd Brandl, 58, bus driver | History-taking | Stable angina |
-| General medicine | Helga Wimmer, 71, retired | History-taking, Extreme | Atypical heart attack |
+| Internal medicine | Gerd Brandl, 58, bus driver | History-taking | Stable angina |
+| Internal medicine | Helga Wimmer, 71, retired | History-taking, Extreme | Atypical heart attack |
 
 | Part | Track | What it does |
 |---|---|---|
 | Virtual patient | Avelios | Live speech-to-speech (OpenAI Realtime over WebRTC). Distinct personalities, lay language, reveals facts only when asked (`volunteer` / `ask` / `ask_specific` per fact), never invents facts. Text fallback. |
 | Feedback coach | Avelios | Scores the second opinion (verdict right/wrong, diagnosis 0–5, reasoning 0–5, the findings that decide it). Grades the interview against the hidden case record: critical facts elicited (with quotes), 6 communication skills, missed red flags, structured patient history. |
 | Coach agent | Reply | Wakes up by itself after each interview and on a schedule. Reads results, picks or **generates** the next patient for the weak spot, books slots into free calendar gaps (TUMonline iCal) before the exam, messages the student. Tool-using agent on AWS Bedrock. Calendar is subscribable (`.ics`). |
-| Case creator | both | One-sentence brief + area + "previous doctor right/wrong" → full validated second-opinion case. |
+| Case generator | Reply | Used by the coach (API only, no page): brief + area + "previous doctor right/wrong" → full validated case. |
 
 ## Run
 
@@ -49,7 +49,7 @@ Models are routed by role (override with `LLM_PROVIDER_<ROLE>` = `openai` | `bed
 |---|---|---|
 | Voice patient | OpenAI `gpt-realtime-mini` (`OPENAI_REALTIME_MODEL`) | speech-to-speech, low latency, interruptions |
 | Text patient, feedback | OpenAI `gpt-4.1-mini` (`OPENAI_MODEL`) | fewest invented facts in our eval |
-| Coach agent, case creator | Bedrock `eu.anthropic.claude-haiku-5-5` (`BEDROCK_MODEL_ID`) | tool use, runs on Reply's AWS |
+| Coach agent, case generator | Bedrock `eu.anthropic.claude-haiku-5-5` (`BEDROCK_MODEL_ID`) | tool use, runs on Reply's AWS |
 
 Every LLM call is logged to `data/usage.jsonl` (tokens per provider/model); totals at `GET /api/usage`.
 
@@ -69,7 +69,7 @@ Earlier run on the first patient set (3 patients, ~20 scripted questions each, j
 | Sabine Hoffmann | 100% | 100% | 0 | 0 | 0 | 854 ms |
 
 ## Layout
-`backend/` FastAPI (patient engine, feedback, agent, case creator, SQLite store) · `frontend/` single-page UI · `cases/` hand-written patients · `scripts/eval_patient.py` evaluation.
+`backend/` FastAPI (patient engine, feedback, agent, case generator, SQLite store) · `frontend/` single-page UI · `cases/` hand-written patients · `scripts/eval_patient.py` evaluation.
 
 ## Patient voice (ElevenLabs)
 

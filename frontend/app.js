@@ -25,11 +25,13 @@ function route() {
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
   document.getElementById('opModal')?.remove();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, plan: viewDashboard}[page] || viewHome)(arg);
+  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, plan: viewDashboard}[page] || viewHome)(arg);
 }
 
 /* ---------------- Home: title, difficulty, start ---------------- */
 let MODE = localStorage.mode || 'voice';
+const AREA = {orthopaedics: '🦴 Orthopaedics', dermatology: '🔬 Dermatology', internal_medicine: '🫀 Internal medicine'};
+let SPEC = AREA[localStorage.spec] ? localStorage.spec : '';
 function logo(size) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 56 56" aria-hidden="true"><circle class="lg-ring" cx="28" cy="28" r="22" fill="none" stroke="#38bdf8" stroke-width="5" transform="rotate(-90 28 28)"/><path class="lg-beat" d="M8 29h11l4-9 6 17 5-12 3 4h11" fill="none" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
@@ -45,7 +47,9 @@ async function viewHome() {
     <h1 class="wordmark text-5xl md:text-7xl pb-2">Patient Zero</h1>
     <div class="lg-fade" style="animation-delay:2.3s">
     <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p></div>
-    <div class="w-full max-w-md mt-10 lg-fade" style="animation-delay:2.5s">
+    <div class="mt-8 flex flex-wrap justify-center gap-2 lg-fade" style="animation-delay:2.4s">${Object.entries(AREA).map(([k, n]) =>
+      `<button onclick="SPEC=localStorage.spec=(SPEC==='${k}'?'':'${k}');viewHome()" class="px-4 py-2 rounded-full text-sm border ${SPEC === k ? 'bg-sky-600 text-white border-sky-600 font-semibold' : 'bg-white text-slate-500'}">${n}</button>`).join('')}</div>
+    <div class="w-full max-w-md mt-8 lg-fade" style="animation-delay:2.5s">
       <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
       <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
       <div class="mt-3 font-semibold text-lg" id="lvlName">${LEVELS[LEVEL][0]}</div>
@@ -61,8 +65,9 @@ async function viewHome() {
 }
 function startHome() {
   const cs = window._homeCases || [];
-  const fit = cs.filter(c => (c.recommended_level || 'medium') === LEVEL && !c.generated);
-  const pool = fit.length ? fit : cs;
+  const inArea = cs.filter(c => !c.generated && (!SPEC || c.area === SPEC));
+  const fit = inArea.filter(c => (c.recommended_level || 'medium') === LEVEL);
+  const pool = fit.length ? fit : inArea.length ? inArea : cs;
   const c = pool[Math.floor(Math.random() * pool.length)];
   startSession(c.id, MODE, LEVEL);
 }
@@ -142,7 +147,6 @@ const levelBadge = l => `<span class="inline-block text-xs rounded-full px-2 py-
 function setLevel(l) { LEVEL = localStorage.level = l; viewPatients(); }
 async function viewPatients() {
   const cases = await api('/api/cases');
-  const AREA = {orthopaedics: '🦴 Orthopaedics', dermatology: '🔬 Dermatology', general_medicine: '🩺 General medicine'};
   cases.sort((a, b) => Object.keys(AREA).indexOf(a.area) - Object.keys(AREA).indexOf(b.area));
   $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
     <p class="text-slate-500 mb-4">They only tell you what you ask for. Some come with another doctor's diagnosis: were they right?</p>
@@ -437,33 +441,4 @@ function trustCard(f) {
     <svg viewBox="0 0 ${W} ${H}" class="w-full h-28"><rect x="0" y="${y(100)}" width="${W}" height="${y(65) - y(100)}" fill="#10b98115"/><rect x="0" y="${y(35)}" width="${W}" height="${y(0) - y(35)}" fill="#f43f5e15"/>
       <polyline points="${line}" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linejoin="round"/>${pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${trustColor(v)}"/>`).join('')}</svg>
     <div class="text-xs text-slate-500 mb-2">Green zone: the patient opens up. Red zone: the patient holds back hidden facts.</div>${moments}</div>`;
-}
-
-/* ---------------- Case creator ---------------- */
-function viewCreate() {
-  $('#view').innerHTML = card(`<h1 class="text-2xl font-bold mb-1">Case creator</h1>
-    <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. Patient Zero builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
-    <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 35-year-old runner, GP said shin splints, actually a stress fracture; impatient, wants to run a marathon in 4 weeks"></textarea>
-    <div class="mt-3 flex items-center gap-2"><label class="text-sm font-medium">Difficulty</label>
-      <select id="genLevel" class="border rounded-lg px-2 py-1 text-sm">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === LEVEL ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-      <span class="text-xs text-slate-500">Extreme = rare disease, atypical presentation or two real diseases at once</span></div>
-    <div class="mt-3 flex flex-wrap items-center gap-2"><label class="text-sm font-medium">Area</label>
-      <select id="genArea" class="border rounded-lg px-2 py-1 text-sm"><option value="orthopaedics">Orthopaedics</option><option value="dermatology">Dermatology</option><option value="general_medicine">General medicine</option></select>
-      <label class="text-sm font-medium ml-3">Previous doctor was</label>
-      <select id="genPrior" class="border rounded-lg px-2 py-1 text-sm"><option value="false">wrong</option><option value="true">right</option></select></div>
-    <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
-    <div id="genOut" class="mt-5"></div>`);
-}
-async function genCase() {
-  const b = $('#brief').value.trim(); if (!b) return;
-  $('#genBtn').disabled = true; $('#genBtn').textContent = 'Generating…';
-  try {
-    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b, difficulty: $('#genLevel').value, area: $('#genArea').value, prior_correct: $('#genPrior').value === 'true'})});
-    $('#genOut').innerHTML = `<div class="flex items-center gap-3"><span class="text-4xl">${c.avatar}</span><div><div class="font-semibold">${esc(c.name)}, ${c.age}</div><div class="text-sm text-slate-500">${esc(c.occupation)}</div></div>
-      <button class="ml-auto bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${c.id}','${STATUS.voice ? 'voice' : 'text'}','${c.recommended_level || 'medium'}')">Interview now</button></div>
-      <p class="text-sm mt-2 italic">${esc(c.personality.summary)}</p>
-      <table class="text-sm mt-3 w-full"><tr class="text-left text-slate-500"><th>Topic</th><th>Patient says</th><th>Disclosure</th></tr>
-      ${c.facts.map(f => `<tr class="border-t"><td class="py-1 pr-2">${esc(f.topic)}</td><td class="pr-2">${esc(f.lay)}</td><td>${f.disclosure}</td></tr>`).join('')}</table>`;
-  } catch (e) { $('#genOut').textContent = e.message; }
-  $('#genBtn').disabled = false; $('#genBtn').textContent = 'Generate patient';
 }
