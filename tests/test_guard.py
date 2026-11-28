@@ -33,7 +33,7 @@ def test_case_has_guard_data(path):
             assert all(f.get(k) for k in ("first_answer", "half_truth", "barrier", "lifted_by")), f["id"]
         if f.get("door_handle"):
             assert f["disclosure"] == "ask_specific"
-    assert "—" not in path.read_text()
+    assert chr(0x2014) not in path.read_text()
 
 
 def test_spoken_guard_lines_avoid_banned_words():
