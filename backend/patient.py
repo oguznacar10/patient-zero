@@ -51,7 +51,8 @@ def public_case(c: dict) -> dict:
         "personality": c["personality"]["summary"], "learning_objectives": c.get("learning_objectives", []),
         "recommended_level": c.get("recommended_level", "medium"),
         "communication_needs": (c.get("communication_needs") or {}).get("label"),
-        "scenario": c.get("scenario", "history"), "student_brief": c.get("student_brief")}
+        "scenario": c.get("scenario", "history"), "student_brief": c.get("student_brief"), "area": c.get("area"),
+        "referral": {k: v for k, v in (c.get("referral") or {}).items() if k in ("from", "letter", "prior_diagnosis")} or None}
 
 
 def instructions(c: dict, mode: str = "voice", difficulty: str = "medium") -> str:
@@ -85,6 +86,12 @@ SOMEONE ELSE IN THE ROOM: You also play {m['name']}, {m['role']}. {m['personalit
 - If the student talks only to {m['name']} about {c['name'].split()[0]} as if he were not there, {m['name']} answers for him and {c['name'].split()[0]} goes quiet and looks down; he only opens up again when the student talks to him directly.
 - {"Start every part spoken by " + m['name'] + " with the prefix '" + m['name'] + ":'. Lines by " + c['name'].split()[0] + " have no prefix." if mode == "text" else "When " + m['name'] + " speaks, start that part with her name, e.g. '" + m['name'] + " here: ...', and use a slightly different, calmer tone."}
 """
+    ref = ""
+    if c.get("referral"):
+        ref = f"""
+YOUR PREVIOUS DOCTOR: You already saw {c['referral']['from']}. {c['referral']['patient_view']}
+You do not know whether that doctor was right. If asked what you were told, repeat it in your own words (this is the only diagnosis you may mention, and only as what you were told). The student in front of you is giving a second opinion.
+"""
     voice = ("You are speaking out loud in a live voice conversation. Keep turns short (1-3 sentences), "
              "use natural fillers, pauses and sighs where they fit your emotion. If interrupted, stop and listen."
              if mode == "voice" else
@@ -99,7 +106,7 @@ How you speak: {p['speech_style']}
 Emotion: {p['emotion']}
 Quirks: {'; '.join(p.get('quirks', []))}{chr(10) + "Communication needs (play this respectfully and realistically, never as a caricature): " + c["communication_needs"]["behaviour"] if c.get("communication_needs") else ""}
 
-{comp}{bbn}
+{ref}{comp}{bbn}
 YOUR MEDICAL STORY (the ONLY facts that exist; say them in your own lay words, close to the SAY text)
 {chr(10).join(facts)}
 

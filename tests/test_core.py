@@ -1,7 +1,7 @@
 import json
 
 from backend import casegen, feedback
-from backend.patient import instructions, load_cases
+from backend.patient import instructions, load_cases, public_case
 
 
 def test_cases_valid():
@@ -24,3 +24,14 @@ def test_feedback_finalize_scores():
     assert g["skills"]["empathy"] == 5
     assert 0 < g["critical_coverage"] < 100
     assert len(g["facts"]) == len(c["facts"])
+
+
+def test_second_opinion_cases():
+    cases = load_cases()
+    areas = {c["area"] for c in cases.values() if not c.get("generated")}
+    assert areas == {"orthopaedics", "dermatology", "general_medicine"}
+    for c in cases.values():
+        r = c["referral"]
+        assert r["prior_diagnosis"] and r["letter"] and isinstance(r["correct"], bool)
+        assert "correct" not in (public_case(c)["referral"] or {})
+        assert r["patient_view"] in instructions(c)

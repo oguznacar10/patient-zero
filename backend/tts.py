@@ -10,7 +10,8 @@ TAGS = {"scared": "[nervous] ", "anxious": "[nervous] ", "sad": "[sad] ", "annoy
 EL_VOICES = {"female": "hpp4J3VqNfWAUOO0d1Us", "male": "iP95p4xoKVk53GoZ742B",
              "gerd_brandl": "iP95p4xoKVk53GoZ742B", "sabine_hoffmann": "XrExE9yKIg1WjnnlVkGX", "helga_wimmer": "pFZP5JQG7iQjIQuC4Bku",
              "lukas_meier": "bIHbv24MWmeRgasZH58o", "jonas_becker": "SAz9YHcvj6GT2YYXdXww", "tobias_huber": "cjVigY5qzO86Huf0OWal",
-             "claudia_wagner": "hpp4J3VqNfWAUOO0d1Us", "tobias_huber:companion": "cgSgspJ2msm6clMCkdW9"}
+             "claudia_wagner": "hpp4J3VqNfWAUOO0d1Us",
+             "felix_schroeder": "bIHbv24MWmeRgasZH58o", "monika_seidl": "XrExE9yKIg1WjnnlVkGX", "thomas_reiter": "SAz9YHcvj6GT2YYXdXww", "tobias_huber:companion": "cgSgspJ2msm6clMCkdW9"}
 
 
 def speak(key: str, text: str, case: dict, emotion: str = "") -> tuple[bytes, str]:

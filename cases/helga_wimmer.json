@@ -161,5 +161,13 @@
     "Non-judgemental alcohol history (CAGE/AUDIT)",
     "Medication history incl. OTC NSAIDs",
     "Red flags and urgency"
-  ]
+  ],
+  "area": "general_medicine",
+  "referral": {
+    "from": "Dr. Michael Lehner, GP practice, Munich-Pasing (yesterday)",
+    "letter": "Dear colleague, Mrs Wimmer (71, type 2 diabetes) reports epigastric pressure and nausea after a fatty meal on Sunday. She takes ibuprofen for knee pain. Diagnosis: gastritis, possibly NSAID-related. Started pantoprazole 40 mg daily, referral for elective gastroscopy.",
+    "prior_diagnosis": "Gastritis (NSAID-related), treated with pantoprazole",
+    "correct": false,
+    "patient_view": "Yesterday your GP said it is gastritis from the pork roast and your ibuprofen, and gave you stomach tablets (pantoprazole). Your neighbour drove you to the hospital this morning anyway because you felt worse."
+  }
 }

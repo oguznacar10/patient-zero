@@ -4,18 +4,20 @@
 Medical students learn history-taking with paid actors. Slots are rare ("Tue 10:00, 20 min, fully booked"), so most students walk into their OSCE having interviewed a simulated patient only a few times.
 
 ## What it does
-- **Virtual patient (Avelios):** talk to a patient out loud, in your browser. Each patient has a full hidden case record, a personality and an emotion. They reveal facts only when you ask the right question, in lay words, and never invent or contradict facts. Gerd (58, bus driver) downplays chest pain with dry jokes; Sabine (61, teacher) has similar heart symptoms but is anxious and chatty; Lukas (23, TUM student) has appendicitis and wants to get back to his hackathon.
-- **Feedback coach (Avelios):** after the interview you get the critical facts you found and missed (with quotes), 6 communication skills scored 0–5, and a structured patient history.
-- **Autonomous coach agent (Reply):** after every interview, and on a schedule, the agent wakes up by itself. It reads your results, finds your weak skills and repeatedly missed topics, picks or *generates* the next patient for exactly that weakness, finds free gaps in your TUMonline calendar before your exam, books practice sessions and messages you. The plan is a subscribable `.ics` calendar.
-- **Case creator:** a teacher types one sentence and gets a full, validated patient case.
-- **Live trust meter (Avelios):** the patient's trust in you is visible while you talk. Empathy and explaining why you ask raise it; jargon, rushing and blunt questions lower it. Low trust makes the patient hold back or lie: Helga denies her bottle of wine a day until you apologise and explain. The feedback shows a trust chart with the moments that moved it.
-- **Breaking bad news (Avelios):** Claudia (46) is about to hear she has breast cancer. She reacts with shock, denial and tears, and you're scored on the SPIKES protocol.
-- **Communication needs:** Jonas (27, autistic) takes questions literally; Tobias (34, Down syndrome) comes with his support worker Anna. An extra score rewards adapted communication.
-- **Angry patients and de-escalation:** dismissive or judgmental wording makes a patient angry, and they raise their voice. Markus (52) arrives angry after being sent home with "a pulled muscle". The student has to calm him down and still find the cauda equina red flags he doesn't mention.
-- **Expressive voices:** OpenAI Realtime listens and thinks; ElevenLabs v4 Turbo speaks with emotion (sighs, whispering, crying, anger), and Anna has her own voice.
-- **Difficulty levels:** Easy, Medium, Hard and Extreme (rare or atypical real disease, overlapping conditions, red herrings).
-- **Patient feedback in character + missed-cue replay:** the patient tells you, in their own voice, how the conversation felt, and the transcript highlights the hints you didn't follow up, each with a better question.
-- **Peer matchmaker (Reply):** the coach pairs you with a student who is strong where you are weak and books a peer OSCE in a free slot.
+**One scenario, done well: the second opinion.** Every patient arrives with a referral letter from another doctor who already made a diagnosis. Sometimes it is right, sometimes it is a classic mistake. The student talks to the patient out loud, in English, takes the history and then decides: *I agree* or *I disagree, it is X, because...*. We focus on three areas with two patients each:
+- **Orthopaedics:** Felix (24, boulderer), "wrist sprain" with a normal X-ray, is really a scaphoid fracture. Markus (52) arrives angry after being sent home with "a pulled muscle" and has cauda equina red flags he doesn't mention.
+- **Dermatology:** Monika (49) was told her mole is harmless; it has grown, has an irregular edge, three colours and bled. Thomas (41) has erythema migrans and the GP was right, but he hasn't taken his antibiotics because of internet forums and wants a blood test he doesn't need.
+- **General medicine:** Gerd (58) really has stable angina, so agreeing is correct. Helga (71) was told "gastritis" but has an atypical heart attack, and she hides her drinking.
+
+What makes the patients believable (Avelios):
+- **Hidden, medically consistent case records:** facts come out only when asked, in lay words, never invented or contradicted.
+- **Personality and emotion in the voice:** OpenAI Realtime listens; ElevenLabs v4 Turbo speaks with sighs, nerves, anger or tears. A live trust meter: empathy opens the patient up, rushing or judging closes them down or makes them angry.
+- **Difficulty slider:** Easy, Medium, Hard, Extreme (the patient lies about embarrassing facts until trust is built).
+- **Feedback:** was your second opinion right, the findings that decide it, critical facts found and missed, communication scores, the patient telling you in character how it felt, and the cues you didn't follow up.
+
+**Autonomous coach agent (Reply):** after every interview the agent wakes up by itself. It reads your results, including wrong second opinions per area, picks or *generates* the next patient for that weakness, finds free gaps in your calendar before your exam, books practice sessions (subscribable `.ics`), matches you with a peer and messages you.
+
+**Case creator:** a teacher types one sentence, picks the area and whether the previous doctor was right, and gets a full, validated second-opinion case.
 
 ## How we built it
 FastAPI + a vanilla JS single page. OpenAI Realtime over WebRTC for speech-to-speech (browser connects directly with a short-lived token). Cases are structured JSON with a disclosure policy per fact (`volunteer` / `ask` / `ask_specific`). The coach agent is a tool-using loop on AWS Bedrock (Claude Haiku, Converse API) with tools: `get_student_profile`, `get_recent_sessions`, `list_cases`, `generate_case`, `find_free_slots`, `schedule_practice`, `send_message`. Deterministic code checks every booking (no overlaps, no past slots, before the exam).
@@ -27,7 +29,7 @@ FastAPI + a vanilla JS single page. OpenAI Realtime over WebRTC for speech-to-sp
 Selective disclosure vs. a helpful LLM; empty/invalid model output (fail-safe retries); choosing models per role by measurement (the patient stays on OpenAI because Claude Haiku invented facts for the anxious patient).
 
 ## What's next
-Avatar with facial expressions, breaking-bad-news cases, real TUMonline OAuth, Moodle integration for course schedules.
+Real-time facial expressions, photos for the dermatology cases, real TUMonline OAuth, Moodle integration for course schedules.
 
 ## Built with
 python, fastapi, openai-realtime, webrtc, aws-bedrock, claude, sqlite, javascript, tailwind

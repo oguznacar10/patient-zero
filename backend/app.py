@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import leaderboard, mood, tts, agent, casegen, feedback, llm, store
+from . import mood, tts, agent, casegen, feedback, llm, store
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -56,6 +56,8 @@ class TranscriptIn(BaseModel):
 class BriefIn(BaseModel):
     brief: str
     difficulty: str = "medium"
+    area: str | None = None
+    prior_correct: bool | None = None
 
 
 class ProfileIn(BaseModel):
@@ -93,7 +95,7 @@ def case_full(case_id: str):
 @app.post("/api/cases/generate")
 def generate_case(b: BriefIn):
     try:
-        return casegen.generate(b.brief, difficulty=b.difficulty)
+        return casegen.generate(b.brief, difficulty=b.difficulty, area=b.area, prior_correct=b.prior_correct)
     except Exception as e:
         raise HTTPException(502, f"case generation failed: {e}")
 
@@ -223,11 +225,22 @@ def put_transcript(sid: str, b: TranscriptIn):
     return {"ok": True}
 
 
+class OpinionIn(BaseModel):
+    verdict: str | None = None
+    diagnosis: str = ""
+    reasoning: str = ""
+
+
 @app.post("/api/session/{sid}/end")
-def end_session(sid: str):
+def end_session(sid: str, b: OpinionIn | None = None):
     s = _session(sid)
     c = get_case(s["case_id"])
-    fb = feedback.grade(c, s["transcript"])
+    with ThreadPoolExecutor(2) as ex:
+        f1 = ex.submit(feedback.grade, c, s["transcript"])
+        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump() if b else None)
+        fb, op = f1.result(), f2.result()
+    if op:
+        fb["second_opinion"] = op
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
     fb["difficulty"] = s.get("difficulty") or "medium"
     fb["trust"] = mood.get(sid)["history"]
@@ -262,21 +275,6 @@ def patient_voice(sid: str):
 def get_session(sid: str):
     m = mood.get(sid)
     return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"]}}
-
-
-@app.get("/api/leaderboard")
-def get_leaderboard(days: int = 7):
-    return leaderboard.board(days)
-
-
-class Prizes(BaseModel):
-    prizes: list[str]
-
-
-@app.put("/api/leaderboard/prizes")
-def set_prizes(b: Prizes):
-    store.kv_set("leaderboard:prizes", b.prizes[:3])
-    return {"prizes": b.prizes[:3]}
 
 
 @app.get("/api/students/{student}/dashboard")

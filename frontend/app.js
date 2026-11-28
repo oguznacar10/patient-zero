@@ -23,34 +23,8 @@ function route() {
   clearInterval(pollTimer);
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, leaderboard: viewLeaderboard, plan: viewDashboard}[page] || viewHome)(arg);
-}
-
-/* ---------------- Leaderboard ---------------- */
-async function viewLeaderboard() {
-  const d = await api('/api/leaderboard?days=7');
-  const medal = ['🥇', '🥈', '🥉'];
-  const podium = d.ranking.slice(0, 3).map((r, i) => `<div class="flex-1 text-center ${i === 0 ? 'order-2 -mt-4' : i === 1 ? 'order-1' : 'order-3'}">
-    ${card(`<div class="text-5xl">${medal[i]}</div><div class="font-bold text-lg mt-1 ${r.name === STUDENT ? 'text-sky-600' : ''}">${esc(r.name)}${r.name === STUDENT ? ' (you)' : ''}</div>
-      <div class="text-3xl font-extrabold">${r.points}</div><div class="text-xs text-slate-500">points · ${r.patients} patients</div>
-      <div class="mt-2 text-xs bg-amber-50 text-amber-700 rounded-lg px-2 py-1">🎁 ${esc(d.prizes[i] || '')}</div>`, i === 0 ? 'ring-2 ring-amber-300' : '')}</div>`).join('');
-  const rows = d.ranking.map(r => `<tr class="border-t ${r.name === STUDENT ? 'bg-sky-50 font-semibold' : ''}"><td class="py-2 pl-2">${medal[r.rank - 1] || r.rank}</td>
-    <td>${esc(r.name)}${r.name === STUDENT ? ' (you)' : ''}${r.demo ? ' <span class="text-xs text-slate-400">demo</span>' : ''}</td><td class="text-right">${r.patients}</td><td class="text-right">${r.sessions}</td>
-    <td class="text-right ${r.improvement > 0 ? 'text-emerald-600' : 'text-slate-400'}">${r.improvement > 0 ? '+' : ''}${r.improvement}</td><td class="text-right pr-2 font-bold">${r.points}</td></tr>`).join('');
-  const imp = d.most_improved.map((r, i) => `<li class="flex justify-between py-1"><span>${medal[i]} ${esc(r.name)}</span><span class="text-emerald-600 font-semibold">+${r.improvement}</span></li>`).join('');
-  const me = d.ranking.find(r => r.name === STUDENT);
-  $('#view').innerHTML = `
-    <div class="flex items-end justify-between mb-6"><div><h1 class="text-2xl font-bold">Leaderboard</h1>
-      <p class="text-slate-500 text-sm">This week · top 3 win a prize · ${me ? `you are #${me.rank}` : 'do an interview to join'}</p></div></div>
-    <div class="flex gap-4 items-end mb-6">${podium}</div>
-    <div class="grid md:grid-cols-3 gap-5">
-      <div class="md:col-span-2">${card(`<table class="w-full text-sm"><thead class="text-slate-500 text-xs"><tr><th class="text-left pl-2">#</th><th class="text-left">Student</th>
-        <th class="text-right">Patients</th><th class="text-right">Sessions</th><th class="text-right">Progress</th><th class="text-right pr-2">Points</th></tr></thead><tbody>${rows}</tbody></table>`)}</div>
-      <div class="space-y-5">${card(`<div class="font-semibold mb-2">📈 Most improved</div><ul class="text-sm">${imp || '<li class="text-slate-400">nobody yet</li>'}</ul>
-        <div class="text-xs text-slate-500 mt-2">Points gained from first to latest interview this week, so beginners can win too.</div>`)}
-      ${card(`<div class="font-semibold mb-2">How points work</div><div class="text-sm text-slate-600">Per patient, your <b>best</b> interview counts once:
-        60% critical facts + 40% communication, times the difficulty: Easy ×0.5, Medium ×1, Hard ×1.5, Extreme ×2. Repeating an easy case doesn't help; harder patients do.</div>`)}</div>
-    </div>`;
+  document.getElementById('opModal')?.remove();
+  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate, plan: viewDashboard}[page] || viewHome)(arg);
 }
 
 /* ---------------- Home: title, difficulty, start ---------------- */
@@ -64,7 +38,7 @@ async function viewHome() {
   $('#view').innerHTML = `<div class="min-h-[70vh] flex flex-col items-center justify-center text-center">
     <div class="text-6xl mb-3">🩺</div>
     <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight">Patient Zero</h1>
-    <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p>
+    <p class="text-slate-500 mt-3 text-lg">Another doctor already made a diagnosis. Talk to the patient. Were they right?</p>
     <div class="w-full max-w-md mt-10">
       <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
       <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
@@ -161,8 +135,10 @@ const levelBadge = l => `<span class="inline-block text-xs rounded-full px-2 py-
 function setLevel(l) { LEVEL = localStorage.level = l; viewPatients(); }
 async function viewPatients() {
   const cases = await api('/api/cases');
+  const AREA = {orthopaedics: '🦴 Orthopaedics', dermatology: '🔬 Dermatology', general_medicine: '🩺 General medicine'};
+  cases.sort((a, b) => Object.keys(AREA).indexOf(a.area) - Object.keys(AREA).indexOf(b.area));
   $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
-    <p class="text-slate-500 mb-4">They only tell you what you ask for.</p>
+    <p class="text-slate-500 mb-4">Another doctor already gave a diagnosis. Take the history and decide: were they right?</p>
     <div class="flex flex-wrap items-center gap-2 mb-5"><span class="text-sm font-medium mr-1">Difficulty</span>
       ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
       <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
@@ -171,7 +147,7 @@ async function viewPatients() {
       <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
       <div class="text-sm mt-2 line-clamp-2 text-slate-600" title="${esc(c.setting)}">${esc(c.setting)}</div>
-      <div class="mt-3 flex flex-wrap gap-1 items-center">${levelBadge(c.recommended_level)}
+      <div class="mt-3 flex flex-wrap gap-1 items-center">${c.area ? `<span class="inline-block text-xs bg-slate-100 text-slate-700 rounded-full px-2 py-0.5">${AREA[c.area] || c.area}</span>` : ''}${levelBadge(c.recommended_level)}
       ${c.scenario === 'breaking_bad_news' ? '<span class="inline-block text-xs bg-rose-50 text-rose-700 rounded-full px-2 py-0.5">breaking bad news</span>' : ''}
       ${c.communication_needs ? `<span class="inline-block text-xs bg-teal-50 text-teal-700 rounded-full px-2 py-0.5">${esc(c.communication_needs)}</span>` : ''}
       ${c.generated ? '<span class="inline-block text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}</div>
@@ -192,7 +168,7 @@ let V = null; // voice state
 let T = [];   // transcript
 async function viewRoom(sid) {
   const mode = sessionStorage.mode || 'text';
-  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {};
+  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {}; window.ROOM_CASE = c;
   T = [];
   $('#view').innerHTML = `
     <div class="grid md:grid-cols-3 gap-5">
@@ -205,6 +181,10 @@ async function viewRoom(sid) {
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
         <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
         <div class="text-sm mt-2">${esc(c.setting)}</div>
+        ${c.referral ? `<div class="w-full mt-3 text-left text-xs bg-amber-50 text-slate-700 border border-amber-200 rounded-lg p-3">
+          <div class="font-semibold text-amber-800">📄 Referral · ${esc(c.referral.from)}</div><p class="mt-1">${esc(c.referral.letter)}</p>
+          <div class="mt-2 font-semibold">Their diagnosis: ${esc(c.referral.prior_diagnosis)}</div>
+          <div class="mt-1 text-amber-800">Your job: take the history and give your second opinion. Were they right?</div></div>` : ''}
         ${c.student_brief ? `<div class="w-full mt-3 text-left text-xs bg-amber-100 text-amber-800 rounded-lg p-2"><b>Your brief:</b> ${esc(c.student_brief)}</div>` : ''}
         <div class="w-full mt-4 text-left"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
           <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div id="trustBar" class="h-2.5 rounded-full transition-all duration-700" style="width:0"></div></div>
@@ -212,7 +192,7 @@ async function viewRoom(sid) {
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
         ${mode === 'voice' ? `<button id="muteBtn" class="mt-3 border rounded-lg px-3 py-1 text-sm" onclick="toggleMute()">Mute mic</button>` : ''}
-        <button class="mt-6 w-full bg-emerald-600 text-white rounded-lg py-2" onclick="endSession('${sid}')">End interview & get feedback</button>
+        <button class="mt-6 w-full bg-emerald-600 text-white rounded-lg py-2" onclick="${c.referral ? `askOpinion('${sid}')` : `endSession('${sid}')`}">${c.referral ? 'End interview & give second opinion' : 'End interview & get feedback'}</button>
       </div>`)}
       ${card(`<div class="font-semibold mb-2">Conversation</div>
         <div id="log" class="h-[28rem] overflow-auto space-y-2 pr-1"></div>
@@ -349,10 +329,32 @@ async function saveTranscript(sid) {
   const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms}) => ({role, text, ts, latency_ms}));
   await api(`/api/session/${sid}/transcript`, {method: 'PUT', body: JSON.stringify({transcript: tr})});
 }
-async function endSession(sid) {
+function askOpinion(sid) {
+  const r = ROOM_CASE.referral;
+  const m = document.createElement('div'); m.id = 'opModal';
+  m.className = 'fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4';
+  m.innerHTML = `<form class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 w-full max-w-lg" onsubmit="event.preventDefault();submitOpinion('${sid}')">
+    <div class="text-xl font-bold">Your second opinion</div>
+    <div class="text-sm text-slate-500 mt-1">${esc(r.from)} said: <b>${esc(r.prior_diagnosis)}</b></div>
+    <div class="grid grid-cols-2 gap-3 mt-4">
+      <label class="border rounded-xl p-3 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input type="radio" name="verdict" value="agree" required> 👍 I agree</label>
+      <label class="border rounded-xl p-3 cursor-pointer has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50"><input type="radio" name="verdict" value="disagree"> 👎 I disagree</label></div>
+    <label class="block text-sm font-medium mt-4">Your diagnosis</label>
+    <input id="opDx" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. what you think it really is">
+    <label class="block text-sm font-medium mt-3">Why? Which findings from the history?</label>
+    <textarea id="opWhy" rows="3" class="w-full border rounded-lg px-3 py-2 mt-1"></textarea>
+    <div class="flex gap-2 mt-5"><button type="button" class="border rounded-lg px-4 py-2" onclick="$('#opModal').remove()">Back to patient</button>
+      <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit & get feedback</button></div></form>`;
+  document.body.appendChild(m);
+}
+function submitOpinion(sid) {
+  const op = {verdict: document.querySelector('input[name=verdict]:checked')?.value, diagnosis: $('#opDx').value.trim(), reasoning: $('#opWhy').value.trim()};
+  $('#opModal').remove(); endSession(sid, op);
+}
+async function endSession(sid, opinion) {
   if (V) { await saveTranscript(sid); stopVoice(); }
   $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
-  await api(`/api/session/${sid}/end`, {method: 'POST'});
+  await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(opinion || {})});
   location.hash = `#/feedback/${sid}`;
 }
 
@@ -370,7 +372,16 @@ async function viewFeedback(sid) {
   const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
   const avatar = (await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑';
   const todo = [...(f.missed_red_flags || []).slice(0, 2).map(x => `<li class="text-rose-600">${esc(x)}</li>`), ...(f.improvements || []).slice(0, 2).map(x => `<li>${esc(x)}</li>`)].join('');
-  $('#view').innerHTML = `
+  const op = f.second_opinion;
+  const opCard = op ? card(`<div class="flex flex-wrap gap-5 items-start">
+      <div class="text-5xl">${op.verdict_correct ? '✅' : '❌'}</div>
+      <div class="flex-1 min-w-[260px]"><div class="text-xl font-bold">${op.verdict_correct ? 'Your second opinion was right' : 'Your second opinion was wrong'}</div>
+        <div class="text-sm mt-1">The previous doctor said <b>${esc(op.prior_diagnosis)}</b>, and that was <b>${op.prior_correct ? 'correct' : 'wrong'}</b>. You <b>${op.verdict === 'agree' ? 'agreed' : 'disagreed'}</b>${op.student_diagnosis ? `: “${esc(op.student_diagnosis)}”` : ''}.</div>
+        ${op.comment ? `<p class="text-sm text-slate-600 mt-2">${esc(op.comment)}</p>` : ''}
+        ${(op.key_findings || []).length ? `<div class="text-sm mt-2"><b>The findings that decide it:</b> ${op.key_findings.map(esc).join(' · ')}</div>` : ''}</div>
+      <div class="text-sm w-40"><div class="flex justify-between"><span>Diagnosis</span><span>${op.diagnosis_score ?? '–'}/5</span></div>${bar(op.diagnosis_score || 0)}
+        <div class="flex justify-between mt-2"><span>Reasoning</span><span>${op.reasoning_score ?? '–'}/5</span></div>${bar(op.reasoning_score || 0)}</div></div>`) + '<div class="h-5"></div>' : '';
+  $('#view').innerHTML = `${opCard}
     ${card(`<div class="flex flex-wrap gap-6 items-center">
       <div class="text-center w-36"><div class="text-6xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
         <div class="text-sm text-slate-500">key facts found</div><div class="mt-1">${levelBadge(f.difficulty)}</div></div>
@@ -425,10 +436,14 @@ function trustCard(f) {
 function viewCreate() {
   $('#view').innerHTML = card(`<h1 class="text-2xl font-bold mb-1">Case creator</h1>
     <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. Patient Zero builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
-    <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 45-year-old female architect with new-onset headaches, perfectionist and irritated, hides that she takes her husband's painkillers daily"></textarea>
+    <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 35-year-old runner, GP said shin splints, actually a stress fracture; impatient, wants to run a marathon in 4 weeks"></textarea>
     <div class="mt-3 flex items-center gap-2"><label class="text-sm font-medium">Difficulty</label>
       <select id="genLevel" class="border rounded-lg px-2 py-1 text-sm">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === LEVEL ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
       <span class="text-xs text-slate-500">Extreme = rare disease, atypical presentation or two real diseases at once</span></div>
+    <div class="mt-3 flex flex-wrap items-center gap-2"><label class="text-sm font-medium">Area</label>
+      <select id="genArea" class="border rounded-lg px-2 py-1 text-sm"><option value="orthopaedics">Orthopaedics</option><option value="dermatology">Dermatology</option><option value="general_medicine">General medicine</option></select>
+      <label class="text-sm font-medium ml-3">Previous doctor was</label>
+      <select id="genPrior" class="border rounded-lg px-2 py-1 text-sm"><option value="false">wrong</option><option value="true">right</option></select></div>
     <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
     <div id="genOut" class="mt-5"></div>`);
 }
@@ -436,7 +451,7 @@ async function genCase() {
   const b = $('#brief').value.trim(); if (!b) return;
   $('#genBtn').disabled = true; $('#genBtn').textContent = 'Generating…';
   try {
-    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b, difficulty: $('#genLevel').value})});
+    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b, difficulty: $('#genLevel').value, area: $('#genArea').value, prior_correct: $('#genPrior').value === 'true'})});
     $('#genOut').innerHTML = `<div class="flex items-center gap-3"><span class="text-4xl">${c.avatar}</span><div><div class="font-semibold">${esc(c.name)}, ${c.age}</div><div class="text-sm text-slate-500">${esc(c.occupation)}</div></div>
       <button class="ml-auto bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${c.id}','${STATUS.voice ? 'voice' : 'text'}','${c.recommended_level || 'medium'}')">Interview now</button></div>
       <p class="text-sm mt-2 italic">${esc(c.personality.summary)}</p>

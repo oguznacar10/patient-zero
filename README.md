@@ -5,12 +5,25 @@ hackaTUM 2026 · Tracks: **Avelios** (Virtual Interview Patient) + **Reply** (Cr
 Medical students need to practise history-taking, but simulated-patient actors are scarce. Patient Zero gives every student
 a patient to talk to at 11 pm, and a coach agent that decides on its own what they should practise next.
 
+**One scenario: the second opinion.** Every patient arrives with a referral letter from another doctor who already made a diagnosis.
+Sometimes it is right, sometimes it is wrong. The student takes the history, then decides: *I agree* or *I disagree, it is X, because...*.
+Three areas, two patients each:
+
+| Area | Patient | Previous diagnosis | Truth |
+|---|---|---|---|
+| Orthopaedics | Felix Schröder, 24, boulderer | Wrist sprain | Scaphoid fracture (wrong) |
+| Orthopaedics | Markus Vogel, 52, electrician, angry | Lumbar muscle strain | Cauda equina syndrome (wrong) |
+| Dermatology | Monika Seidl, 49, landscape gardener | Harmless mole | Melanoma (wrong) |
+| Dermatology | Thomas Reiter, 41, forestry worker | Erythema migrans, doxycycline | Correct (agree, no blood test needed) |
+| General medicine | Gerd Brandl, 58, bus driver | Stable angina | Correct |
+| General medicine | Helga Wimmer, 71, retired | Gastritis | Atypical heart attack (wrong) |
+
 | Part | Track | What it does |
 |---|---|---|
 | Virtual patient | Avelios | Live speech-to-speech (OpenAI Realtime over WebRTC). Distinct personalities, lay language, reveals facts only when asked (`volunteer` / `ask` / `ask_specific` per fact), never invents facts. Text fallback. |
-| Feedback coach | Avelios | Grades the interview against the hidden case record: critical facts elicited (with quotes), 6 communication skills, missed red flags, structured patient history. |
+| Feedback coach | Avelios | Scores the second opinion (verdict right/wrong, diagnosis 0–5, reasoning 0–5, the findings that decide it). Grades the interview against the hidden case record: critical facts elicited (with quotes), 6 communication skills, missed red flags, structured patient history. |
 | Coach agent | Reply | Wakes up by itself after each interview and on a schedule. Reads results, picks or **generates** the next patient for the weak spot, books slots into free calendar gaps (TUMonline iCal) before the exam, messages the student. Tool-using agent on AWS Bedrock. Calendar is subscribable (`.ics`). |
-| Case creator | both | One-sentence brief → full validated patient case. |
+| Case creator | both | One-sentence brief + area + "previous doctor right/wrong" → full validated second-opinion case. |
 
 ## Run
 
@@ -48,7 +61,7 @@ python -m pytest -q tests
 python -m scripts.eval_patient      # no volunteering, disclosure, invented facts, contradictions, jargon, latency per case
 ```
 
-Latest run (3 patients, ~20 scripted questions each, judged by a separate LLM call):
+Earlier run on the first patient set (3 patients, ~20 scripted questions each, judged by a separate LLM call):
 
 | Case | No volunteering | Facts disclosed when asked | Invented | Contradictions | Jargon | Median latency (text) |
 |---|---|---|---|---|---|---|

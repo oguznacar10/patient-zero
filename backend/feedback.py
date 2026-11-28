@@ -58,6 +58,36 @@ def grade(case: dict, transcript: list[dict]) -> dict:
     return finalize(case, g)
 
 
+OPINION = """You are an OSCE examiner. A student took a history from a patient who was referred with a previous doctor's diagnosis and then gave a SECOND OPINION.
+Compare the student's opinion with the examiner's true diagnosis. Return JSON:
+{"diagnosis_score": 0-5 (5 = names the true diagnosis or an equivalent, 3 = right direction / it is on the differential, 0 = wrong or none),
+ "reasoning_score": 0-5 (does the reasoning cite the key history findings that support it?),
+ "comment": "2 sentences to the student: what was right, what key finding or step was missing",
+ "key_findings": ["the 3-4 history findings that decide whether the previous diagnosis is right"]}"""
+
+
+def grade_opinion(case: dict, opinion: dict) -> dict | None:
+    ref = case.get("referral")
+    if not ref or not opinion or not opinion.get("verdict"):
+        return None
+    agreed = opinion["verdict"] == "agree"
+    out = {"verdict": opinion["verdict"], "student_diagnosis": opinion.get("diagnosis", ""), "reasoning": opinion.get("reasoning", ""),
+           "prior_diagnosis": ref["prior_diagnosis"], "prior_correct": ref["correct"], "verdict_correct": agreed == ref["correct"]}
+    user = (f"Previous diagnosis: {ref['prior_diagnosis']} (this previous diagnosis is {'CORRECT' if ref['correct'] else 'WRONG'})\n"
+            f"True diagnosis (examiner): {case['diagnosis']}\n\nStudent verdict: {'agrees' if agreed else 'disagrees'} with the previous diagnosis\n"
+            f"Student's diagnosis: {opinion.get('diagnosis') or '(none given)'}\nStudent's reasoning: {opinion.get('reasoning') or '(none given)'}")
+    try:
+        g = llm.chat_json(OPINION, [{"role": "user", "content": user}], max_tokens=800, prov=llm.provider("feedback"))
+    except Exception as e:
+        return out | {"error": str(e)}
+    for k in ("diagnosis_score", "reasoning_score"):
+        out[k] = max(0, min(5, int(g.get(k, 0) or 0)))
+    if agreed and ref["correct"]:
+        out["diagnosis_score"] = max(out["diagnosis_score"], 4)
+    out["comment"], out["key_findings"] = g.get("comment", ""), g.get("key_findings", [])[:4]
+    return out
+
+
 def finalize(case: dict, g: dict) -> dict:
     by_id = {f["id"]: f for f in g.get("facts", []) if isinstance(f, dict) and "id" in f}
     facts = []

@@ -23,7 +23,9 @@ SKILL_NAMES = {"open_questions": "Open questions", "empathy": "Empathy", "struct
 SYSTEM = """You are Patient Zero, an autonomous training agent for a TUM medical student preparing for their OSCE history-taking exam.
 You act on your own: nobody prompts you step by step. Each time you are woken up you must:
 1. Read the student's profile and recent interview results (use the tools, do not guess).
-2. Decide the 1-2 most important weaknesses (low skills, repeatedly missed critical facts or topics).
+2. Decide the 1-2 most important weaknesses (low skills, repeatedly missed critical facts or topics, wrong second opinions).
+   Every patient is a SECOND OPINION case in orthopaedics, dermatology or general medicine: another doctor already gave a diagnosis
+   that is sometimes right and sometimes wrong. If the student gave a wrong second opinion, book another case from the same area.
 3. Pick the best next patient(s) from the library for those weaknesses. Prefer patients not yet practised or scored low.
    If no case trains the weakness well, call generate_case with a precise brief (specialty, hidden facts, personality that stresses the weak skill).
 4. Book concrete practice sessions with schedule_practice into FREE calendar slots (call find_free_slots first), spaced before the exam date.
@@ -49,7 +51,7 @@ def profile(student: str) -> dict:
 
 def skill_stats(student: str) -> dict:
     sess = [s for s in store.list_sessions(student) if s.get("feedback")]
-    skills, missed, per_case = {}, {}, {}
+    skills, missed, per_case, ops = {}, {}, {}, {}
     for s in sess:
         fb = s["feedback"]
         for k, v in (fb.get("skills") or {}).items():
@@ -58,7 +60,10 @@ def skill_stats(student: str) -> dict:
             if f["critical"] and not f["elicited"]:
                 missed[f["topic"]] = missed.get(f["topic"], 0) + 1
         per_case.setdefault(s["case_id"], []).append(fb.get("critical_coverage", 0))
-    return {"sessions_done": len(sess),
+        op = fb.get("second_opinion")
+        if op:
+            ops.setdefault(s["case_id"], []).append("right" if op.get("verdict_correct") else "wrong")
+    return {"sessions_done": len(sess), "second_opinions": ops,
             "skill_avg": {k: round(sum(v) / len(v), 1) for k, v in skills.items()},
             "missed_critical_topics": dict(sorted(missed.items(), key=lambda x: -x[1])),
             "case_scores": per_case,

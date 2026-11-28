@@ -17,7 +17,13 @@ Given a brief, return ONE case as JSON with exactly this shape:
  "personality": {"summary": str, "speech_style": str, "emotion": str, "quirks": [str, str]},
  "facts": [{"id": short_snake, "topic": str, "critical": bool, "truth": clinical fact, "lay": how the patient says it (lay words, in character),
             "first_answer": optional vague/downplayed answer, "disclosure": "volunteer"|"ask"|"ask_specific"}],
- "pertinent_negatives": [str], "diagnosis": str (examiner only), "learning_objectives": [str]}
+ "pertinent_negatives": [str], "diagnosis": str (examiner only; say whether the previous doctor's diagnosis is CORRECT or WRONG and why), "learning_objectives": [str],
+ "area": "orthopaedics"|"dermatology"|"general_medicine",
+ "referral": {"from": "Dr. <name>, <GP practice or department>, Munich", "letter": "3-4 sentence referral or discharge letter in doctor's language, containing the previous diagnosis and what was done",
+              "prior_diagnosis": str, "correct": bool, "patient_view": "what the patient was told, in second person ('Your GP said...')"}}
+SECOND OPINION: the patient was already seen by another doctor who made a diagnosis (the referral). The student gives a second opinion.
+If the previous diagnosis is wrong, it must be a plausible, common mistake, and the facts that disprove it must be hidden facts the student has to ask for.
+If it is correct, the patient must have a reason to doubt it (worry, internet, side effects) so the student has to confirm it and explain.
 Rules: 12-16 facts covering presenting complaint, SOCRATES as relevant, associated symptoms, past history, medications, allergies,
 family history, social history (smoking/alcohol/occupation), and ideas/concerns/expectations. At least 3 facts are "ask_specific"
 hidden facts that a good student must actively dig for. Medically coherent, no contradictions. The personality must clearly shape the lay wording.""" % VOICES
@@ -59,8 +65,15 @@ LEVEL_BRIEF = {
 }
 
 
-def generate(brief: str, author: str = "teacher", difficulty: str = "medium") -> dict:
+AREAS = {"orthopaedics": "Orthopaedics / trauma", "dermatology": "Dermatology", "general_medicine": "General / internal medicine"}
+
+
+def generate(brief: str, author: str = "teacher", difficulty: str = "medium", area: str | None = None, prior_correct: bool | None = None) -> dict:
     difficulty = difficulty if difficulty in LEVEL_BRIEF else "medium"
+    if area in AREAS:
+        brief += f"\nArea: {AREAS[area]} (set \"area\": \"{area}\")."
+    if prior_correct is not None:
+        brief += f"\nThe previous doctor's diagnosis is {'CORRECT' if prior_correct else 'WRONG'} (set referral.correct to {str(prior_correct).lower()})."
     last_err = None
     for _ in range(2):
         try:
@@ -81,6 +94,13 @@ def generate(brief: str, author: str = "teacher", difficulty: str = "medium") ->
         c["voice"] = "alloy"
     c.setdefault("pertinent_negatives", [])
     c.setdefault("learning_objectives", [])
+    if c.get("area") not in AREAS:
+        c["area"] = area if area in AREAS else "general_medicine"
+    r = c.get("referral") or {}
+    if not all(r.get(k) for k in ("from", "letter", "prior_diagnosis", "patient_view")):
+        c.pop("referral", None)
+    else:
+        r["correct"] = bool(r.get("correct")) if prior_correct is None else prior_correct
     c["id"] = f"gen_{slug(c['name'])}_{int(time.time()) % 100000}"
     c["recommended_level"] = difficulty
     c["generated"] = {"by": author, "brief": brief, "difficulty": difficulty, "ts": time.time()}
