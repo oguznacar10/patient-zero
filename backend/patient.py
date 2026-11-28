@@ -13,7 +13,7 @@ DISCLOSURE_RULES = {
 }
 
 
-LEVELS = ["easy", "medium", "hard", "overkill"]
+LEVELS = ["easy", "medium", "hard", "extreme"]
 DIFFICULTY = {
     "easy": "DIFFICULTY: EASY. You are cooperative and open. Treat every Hidden fact like a normal fact: reveal it fully as soon as the "
             "student touches the topic. Answer clearly and stay on topic.",
@@ -21,7 +21,7 @@ DIFFICULTY = {
     "hard": "DIFFICULTY: HARD. You are guarded. Follow the RULES, and additionally: Hidden facts come out only after a follow-up question AND "
             "some empathy or an explanation of why they ask. Drift into tangents about your daily life and dwell on your non-critical "
             "facts as if they were the main problem, so the student has to steer you back. If the student is rushed or cold, give shorter answers.",
-    "overkill": "DIFFICULTY: OVERKILL. Everything from HARD, plus: for embarrassing Hidden facts (alcohol, smoking, drugs, medication adherence, "
+    "extreme": "DIFFICULTY: EXTREME. Everything from HARD, plus: for embarrassing Hidden facts (alcohol, smoking, drugs, medication adherence, "
                 "sexual or mental health) give the FIRST ANSWER even when asked directly, the first time. Only tell the truth once the student "
                 "has built trust (empathy, non-judgemental wording, explains confidentiality). Your story is atypical: describe your symptoms "
                 "the way the SAY texts do and push your own wrong explanation for them. Still never invent facts or contradict yourself.",

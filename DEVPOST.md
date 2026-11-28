@@ -13,7 +13,7 @@ Medical students learn history-taking with paid actors. Slots are rare ("Tue 10:
 - **Communication needs:** Jonas (27, autistic) takes questions literally; Tobias (34, Down syndrome) comes with his support worker Anna. An extra score rewards adapted communication.
 - **Angry patients and de-escalation:** dismissive or judgmental wording makes a patient angry, and they raise their voice. Markus (52) arrives angry after being sent home with "a pulled muscle". The student has to calm him down and still find the cauda equina red flags he doesn't mention.
 - **Expressive voices:** OpenAI Realtime listens and thinks; ElevenLabs v4 Turbo speaks with emotion (sighs, whispering, crying, anger), and Anna has her own voice.
-- **Difficulty levels:** Easy, Medium, Hard and Overkill (rare or atypical real disease, overlapping conditions, red herrings).
+- **Difficulty levels:** Easy, Medium, Hard and Extreme (rare or atypical real disease, overlapping conditions, red herrings).
 - **Patient feedback in character + missed-cue replay:** the patient tells you, in their own voice, how the conversation felt, and the transcript highlights the hints you didn't follow up, each with a better question.
 - **Peer matchmaker (Reply):** the coach pairs you with a student who is strong where you are weak and books a peer OSCE in a free slot.
 

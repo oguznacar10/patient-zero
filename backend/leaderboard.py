@@ -3,7 +3,7 @@ import time
 
 from . import store
 
-MULT = {"easy": 0.5, "medium": 1.0, "hard": 1.5, "overkill": 2.0}
+MULT = {"easy": 0.5, "medium": 1.0, "hard": 1.5, "extreme": 2.0}
 DEFAULT_PRIZES = ["Free 1:1 OSCE coaching session", "Patient Zero hoodie", "Coffee voucher for the Mensa"]
 # Demo cohort so a fresh install has a populated board (flagged as demo in the API).
 DEMO = [("Lea K.", 412, 18), ("Max R.", 365, 31), ("Aylin D.", 298, 9), ("Jan P.", 240, 26), ("Sofia M.", 151, 12)]

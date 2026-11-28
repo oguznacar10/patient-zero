@@ -49,7 +49,7 @@ async function viewLeaderboard() {
       <div class="space-y-5">${card(`<div class="font-semibold mb-2">📈 Most improved</div><ul class="text-sm">${imp || '<li class="text-slate-400">nobody yet</li>'}</ul>
         <div class="text-xs text-slate-500 mt-2">Points gained from first to latest interview this week, so beginners can win too.</div>`)}
       ${card(`<div class="font-semibold mb-2">How points work</div><div class="text-sm text-slate-600">Per patient, your <b>best</b> interview counts once:
-        60% critical facts + 40% communication, times the difficulty: Easy ×0.5, Medium ×1, Hard ×1.5, Overkill ×2. Repeating an easy case doesn't help; harder patients do.</div>`)}</div>
+        60% critical facts + 40% communication, times the difficulty: Easy ×0.5, Medium ×1, Hard ×1.5, Extreme ×2. Repeating an easy case doesn't help; harder patients do.</div>`)}</div>
     </div>`;
 }
 
@@ -155,8 +155,8 @@ async function runAgent(btn) {
 const LEVELS = {easy: ['Easy', 'bg-emerald-100 text-emerald-800', 'Cooperative, tells you a lot once you touch a topic'],
   medium: ['Medium', 'bg-sky-100 text-sky-800', 'Hides things until you ask the specific question'],
   hard: ['Hard', 'bg-amber-100 text-amber-800', 'Guarded, tangents, red herrings; opens up only with empathy'],
-  overkill: ['Overkill', 'bg-rose-100 text-rose-800', 'Lies about embarrassing things until you build trust; atypical story']};
-let LEVEL = localStorage.level || 'medium';
+  extreme: ['Extreme', 'bg-rose-100 text-rose-800', 'Lies about embarrassing things until you build trust; atypical story']};
+let LEVEL = localStorage.level === 'overkill' ? 'extreme' : (localStorage.level || 'medium');
 const levelBadge = l => `<span class="inline-block text-xs rounded-full px-2 py-0.5 ${LEVELS[l || 'medium'][1]}">${LEVELS[l || 'medium'][0]}</span>`;
 function setLevel(l) { LEVEL = localStorage.level = l; viewPatients(); }
 async function viewPatients() {
@@ -428,7 +428,7 @@ function viewCreate() {
     <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 45-year-old female architect with new-onset headaches, perfectionist and irritated, hides that she takes her husband's painkillers daily"></textarea>
     <div class="mt-3 flex items-center gap-2"><label class="text-sm font-medium">Difficulty</label>
       <select id="genLevel" class="border rounded-lg px-2 py-1 text-sm">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === LEVEL ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-      <span class="text-xs text-slate-500">Overkill = rare disease, atypical presentation or two real diseases at once</span></div>
+      <span class="text-xs text-slate-500">Extreme = rare disease, atypical presentation or two real diseases at once</span></div>
     <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
     <div id="genOut" class="mt-5"></div>`);
 }

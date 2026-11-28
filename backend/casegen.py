@@ -53,7 +53,7 @@ LEVEL_BRIEF = {
     "easy": "Classic textbook presentation of a common condition.",
     "medium": "Typical presentation of a common condition.",
     "hard": "Common condition with one benign, real distracting complaint (a red herring fact) and a guarded patient.",
-    "overkill": "Make it very hard but medically REAL: a rare disease, an atypical presentation, or two real concurrent conditions whose "
+    "extreme": "Make it very hard but medically REAL: a rare disease, an atypical presentation, or two real concurrent conditions whose "
                 "symptoms overlap, plus one benign red herring fact and one embarrassing hidden fact the patient lies about at first. "
                 "Never invent diseases or physiologically impossible symptoms.",
 }

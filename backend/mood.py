@@ -6,7 +6,7 @@ import time
 
 from . import llm, store
 
-START = {"easy": 70, "medium": 55, "hard": 40, "overkill": 25}
+START = {"easy": 70, "medium": 55, "hard": 40, "extreme": 25}
 EMOTIONS = ["calm", "anxious", "scared", "annoyed", "sad", "embarrassed", "relieved", "guarded", "angry"]
 MODEL = os.getenv("MOOD_MODEL", "gpt-4.1-mini")
 
