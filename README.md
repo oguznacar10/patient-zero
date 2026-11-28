@@ -16,6 +16,8 @@ who already made a diagnosis, sometimes right, sometimes wrong. The student take
 | Dermatology | Thomas Reiter, 41, forestry worker | Second opinion: erythema migrans, doxycycline | Previous doctor right; no blood test needed |
 | Internal medicine | Gerd Brandl, 58, bus driver | History-taking | Stable angina |
 | Internal medicine | Helga Wimmer, 71, retired | History-taking, Extreme | Atypical heart attack |
+| Internal medicine | Jonas Becker, 27, software tester, autistic | History-taking, Extreme, adapted communication | Suspected Crohn's disease |
+| Internal medicine | Tobias Huber, 34, bakery worker, Down syndrome, with support worker Anna | History-taking, Extreme, adapted communication | Likely hypothyroidism |
 
 | Part | Track | What it does |
 |---|---|---|
