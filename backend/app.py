@@ -233,22 +233,40 @@ def put_transcript(sid: str, b: TranscriptIn):
     return {"ok": True}
 
 
+class ReflectionItem(BaseModel):
+    id: str = ""
+    question: str = ""
+    answer: str = ""
+
+
 class OpinionIn(BaseModel):
     verdict: str | None = None
     diagnosis: str = ""
     reasoning: str = ""
+    reflection: list[ReflectionItem] | None = None
 
 
 @app.post("/api/session/{sid}/end")
 def end_session(sid: str, b: OpinionIn | None = None):
     s = _session(sid)
     c = get_case(s["case_id"])
-    with ThreadPoolExecutor(2) as ex:
+    refl = feedback.clean_reflection([r.model_dump() for r in (b.reflection or [])] if b else [])
+    if refl:
+        store.update_session(sid, reflection=refl)
+    end_mood = mood.get(sid)
+    with ThreadPoolExecutor(3) as ex:
         f1 = ex.submit(feedback.grade, c, s["transcript"])
-        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump() if b else None, s["transcript"])
+        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump(exclude={"reflection"}) if b else None, s["transcript"])
+        f3 = ex.submit(feedback.reflect, c, s["transcript"], refl, end_mood)
         fb, op = f1.result(), f2.result()
+        try:
+            rf = f3.result()
+        except Exception as e:
+            rf = {"items": [dict(it, verdict=None, comparison="") for it in refl], "error": f"reflection check failed: {e}"} if refl else None
     if op:
         fb["second_opinion"] = op
+    if rf:
+        fb["reflection"] = rf
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
     fb["difficulty"] = s.get("difficulty") or "medium"
     fb["trust"] = mood.get(sid)["history"]

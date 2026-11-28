@@ -448,7 +448,7 @@ function askOpinion(sid) {
     <label class="block text-sm font-medium mt-4">Your diagnosis</label>
     <input id="opDx" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. what you think it really is">
     <div class="flex gap-2 mt-5"><button type="button" class="border rounded-lg px-4 py-2" onclick="$('#opModal').remove()">Back to patient</button>
-      <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit & get feedback</button></div></form>`;
+      <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit opinion</button></div></form>`;
   document.body.appendChild(m);
 }
 function submitOpinion(sid) {
@@ -457,15 +457,65 @@ function submitOpinion(sid) {
 }
 async function endSession(sid, opinion) {
   if (V) { await saveTranscript(sid); await stopVoice(); }
+  viewReflect(sid, opinion);
+}
+
+/* ---------------- Reflection (before the feedback) ---------------- */
+let R = null; // reflection state: sid, opinion, questions, answers
+function viewReflect(sid, opinion) {
+  const qs = reflectQuestions(!!(window.ROOM_CASE && ROOM_CASE.referral));
+  R = {sid, opinion: opinion || {}, questions: qs, answers: (R && R.sid === sid) ? R.answers : {}};
+  $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(`<form onsubmit="event.preventDefault();submitReflection()">
+    <div class="text-xl font-bold">Before your feedback</div>
+    <div class="text-sm text-slate-500 mt-1">Answer in your own words. The examiner then compares your view with what happened.</div>
+    ${qs.map((q, i) => `<label class="block text-sm font-medium mt-5" for="rq_${q.id}">${i + 1}. ${esc(q.question)}</label>
+      <textarea id="rq_${q.id}" rows="2" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;reflectCheck()">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
+    <div class="flex items-center gap-3 mt-5"><span id="rHint" class="text-xs text-slate-500 flex-1">At least ${REFLECT_MIN_WORDS} words for each answer.</span>
+      <button id="rGo" class="bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold disabled:opacity-40" disabled>Show feedback</button></div></form>`)}</div>`;
+  reflectCheck();
+  $('#rq_' + qs[0].id).focus();
+}
+function reflectCheck() {
+  const ok = reflectionReady(R.questions, R.answers), b = $('#rGo'); if (b) b.disabled = !ok;
+  const h = $('#rHint'); if (h) h.textContent = ok ? 'Ready.' : `At least ${REFLECT_MIN_WORDS} words for each answer.`;
+}
+async function submitReflection() {
+  if (!R || !reflectionReady(R.questions, R.answers)) return;
+  const {sid} = R, reflection = buildReflection(R.questions, R.answers);
   $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
-  await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(opinion || {})});
+  try {
+    await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify({...R.opinion, reflection})});
+  } catch (e) {
+    $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(reflectCard(reflection, `The feedback could not load: ${e.message}`) +
+      `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection()">Try again</button>`)}</div>`;
+    return;
+  }
+  R = null;
   location.hash = `#/feedback/${sid}`;
+}
+// The student's own words always show; the examiner's comparison is added when it exists.
+function reflectCard(items, error) {
+  if (!items || !items.length) return '';
+  const edge = {correct: 'border-emerald-400', partly: 'border-amber-400', not_quite: 'border-rose-400'};
+  return `<div class="font-semibold mb-1">Your reflection vs what happened</div>${items.map(it => `<div class="py-2 border-b last:border-0">
+      <div class="text-xs text-slate-500">${esc(it.question)}</div>
+      <div class="text-sm mt-0.5">You wrote: “${esc(it.answer)}”</div>
+      ${it.comparison ? `<div class="text-sm text-slate-600 mt-1 rf-edge border-l-4 ${edge[it.verdict] || 'border-sky-400'} pl-3">${esc(it.comparison)}</div>` : ''}</div>`).join('')}
+    ${error ? `<div class="text-sm text-rose-600 mt-2">${esc(error)}</div>` : ''}`;
+}
+function reflectError(rf) {
+  if (!rf) return '';
+  if (rf.error || !(rf.items || []).some(it => it.comparison)) return 'The examiner could not compare your reflection this time. Your answers are saved.';
+  return '';
 }
 
 /* ---------------- Feedback ---------------- */
 async function viewFeedback(sid) {
   const s = await api(`/api/session/${sid}`);
-  const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
+  const f = s.feedback;
+  if (!f) { $('#view').innerHTML = s.reflection ? card(reflectCard(s.reflection, 'No feedback yet. Your answers are saved.')) : card('No feedback yet.'); return; }
+  const rf = f.reflection || (s.reflection ? {items: s.reflection} : null);
+  const reflectBlock = rf ? card(reflectCard(rf.items, reflectError(rf)), 'mt-5') : '';
   const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication', de_escalation: 'De-escalation',
     setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
@@ -491,6 +541,7 @@ async function viewFeedback(sid) {
         <div class="text-sm text-slate-500">key facts found</div><div class="mt-1">${levelBadge(f.difficulty)}</div></div>
       <div class="flex-1 min-w-[260px]">${f.patient_voice ? `<div class="flex gap-3"><div class="text-4xl">${avatar}</div><div><p class="italic text-lg">“${esc(f.patient_voice)}”</p>
         <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
+    ${reflectBlock}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
       ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/plan">See plan</a></div>`)}

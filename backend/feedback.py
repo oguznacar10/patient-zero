@@ -90,6 +90,59 @@ def grade_opinion(case: dict, opinion: dict, transcript: list | None = None) -> 
     return out
 
 
+REFLECT = """You are an OSCE examiner. After the interview, the student answered short reflection questions in their own words.
+You get the patient's hidden case record, the examiner diagnosis, how the patient felt at the end, the transcript, and the student's reflection answers (each with an id).
+For each answer, judge the student's own view against what really happened in the transcript and the case record, in 1-2 short sentences addressed to the student ("you").
+Start with a clear judgement (Correct, Partly correct, or Not quite), then name the concrete evidence (a fact they missed or found, a quote, the patient's trust or emotion).
+Example: "You wished you had asked about numbness. Correct: that was the missed warning sign."
+Never rewrite, rephrase, extend or improve the student's answer, and never write a model answer for them. Judge only.
+Return JSON: {"items": [{"id": "<answer id>", "verdict": "correct" | "partly" | "not_quite", "comparison": "<1-2 sentences>"}]}"""
+
+REFLECT_MAX_ITEMS = 3
+REFLECT_MAX_CHARS = 1000
+COMPARISON_MAX_CHARS = 400
+
+
+def clean_reflection(items) -> list[dict]:
+    """Keep what the student wrote, bounded; drop empty answers and unknown shapes."""
+    out = []
+    for it in (items or [])[:REFLECT_MAX_ITEMS]:
+        if not isinstance(it, dict):
+            continue
+        answer = str(it.get("answer") or "").strip()[:REFLECT_MAX_CHARS]
+        if answer:
+            out.append({"id": str(it.get("id") or f"q{len(out) + 1}")[:40], "question": str(it.get("question") or "").strip()[:300], "answer": answer})
+    return out
+
+
+def reflect(case: dict, transcript: list[dict], reflection: list[dict], end_mood: dict | None = None) -> dict | None:
+    """Compare the student's reflection with the transcript. The student's text is copied from the input, never from the model."""
+    items = clean_reflection(reflection)
+    if not items:
+        return None
+    out = {"items": [dict(it, verdict=None, comparison="") for it in items]}
+    facts = "\n".join(f"- {f['topic']} (critical={f['critical']}): {f['truth']}" for f in case["facts"])
+    convo = "\n".join(f"{'STUDENT' if t['role'] == 'user' else 'PATIENT'}: {t['text']}" for t in transcript if t.get("text"))
+    m = end_mood or {}
+    feel = f"trust {m['trust']}/100, feels {m.get('emotion', 'unknown')}" if m.get("trust") is not None else "not recorded"
+    answers = "\n".join(f"[{it['id']}] Question: {it['question']}\nStudent answer: {it['answer']}" for it in items)
+    user = (f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n"
+            + (f"Referral diagnosis: {case['referral']['prior_diagnosis']} ({'correct' if case['referral']['correct'] else 'wrong'})\n" if case.get("referral") else "")
+            + f"Patient at the end: {feel}\n\nTRANSCRIPT:\n{convo or '(empty)'}\n\nREFLECTION:\n{answers}")
+    try:
+        g = llm.chat_json(REFLECT, [{"role": "user", "content": user}], max_tokens=800, prov=llm.provider("feedback"))
+    except Exception as e:
+        return out | {"error": f"reflection check failed: {e}"}
+    by_id = {str(r.get("id")): r for r in g.get("items", []) if isinstance(r, dict)}
+    for it in out["items"]:
+        r = by_id.get(it["id"], {})
+        it["comparison"] = str(r.get("comparison") or "").strip()[:COMPARISON_MAX_CHARS]
+        it["verdict"] = r.get("verdict") if r.get("verdict") in ("correct", "partly", "not_quite") else None
+    if not any(it["comparison"] for it in out["items"]):
+        out["error"] = "reflection check returned no comparison"
+    return out
+
+
 def finalize(case: dict, g: dict) -> dict:
     by_id = {f["id"]: f for f in g.get("facts", []) if isinstance(f, dict) and "id" in f}
     facts = []
