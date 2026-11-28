@@ -58,3 +58,7 @@ Latest run (3 patients, ~20 scripted questions each, judged by a separate LLM ca
 
 ## Layout
 `backend/` FastAPI (patient engine, feedback, agent, case creator, SQLite store) · `frontend/` single-page UI · `cases/` hand-written patients · `scripts/eval_patient.py` evaluation.
+
+## Patient voice (ElevenLabs)
+
+If `ELEVENLABS_API_KEY` is set in `.env`, the live voice runs like this: OpenAI Realtime listens and decides what the patient says (text only), and **ElevenLabs v4 Turbo** speaks it with emotion tags (e.g. `[sighs]`, `[nervous]`), with about 0.3 s until the first audio. Each patient has their own voice (`backend/tts.py`). The in-character feedback uses ElevenLabs v4. Set `VOICE_ENGINE=openai` to switch back to OpenAI's built-in voice.
