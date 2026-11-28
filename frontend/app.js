@@ -169,7 +169,8 @@ let V = null; // voice state
 let T = [];   // transcript
 async function viewRoom(sid) {
   const mode = sessionStorage.mode || 'text';
-  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {}; window.ROOM_CASE = c;
+  const [cases, sess] = await Promise.all([api('/api/cases'), api('/api/session/' + sid).catch(() => ({}))]);
+  const c = cases.find(x => x.id === (sess.case_id || sessionStorage.caseId)) || {}; window.ROOM_CASE = c;
   T = [];
   $('#view').innerHTML = `
     <div class="grid md:grid-cols-3 gap-5">
