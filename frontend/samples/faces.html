@@ -1,5 +1,0 @@
-<!doctype html><html><head><link rel="stylesheet" href="/static/index.css"><script src="https://cdn.tailwindcss.com"></script><script src="/static/face.js"></script>
-<style>.face .eyes{transform-origin:100px 100px}</style></head><body class="p-6 bg-slate-50"><div id="g" class="grid grid-cols-9 gap-3 text-center text-xs"></div>
-<script>
-fetch('/api/cases').then(r=>r.json()).then(cs=>{const em=Object.keys(EXPR);document.getElementById('g').innerHTML=em.map(e=>`<div class="font-semibold">${e}</div>`).join('')+cs.slice(0,8).map(c=>em.map(e=>`<div class="w-24 h-24 rounded-full bg-sky-100 overflow-hidden mx-auto">${faceSVG(c,e)}</div>`).join('')).join('')});
-</script></body></html>

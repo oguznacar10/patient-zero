@@ -12,16 +12,6 @@
   @keyframes listen{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.45)}50%{box-shadow:0 0 0 14px rgba(16,185,129,0)}}
   .tremble{animation:tremble .35s ease-in-out infinite}
   @keyframes tremble{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
-  .face{width:100%;height:100%}
-  .face .eyes{transform-origin:100px 100px;animation:blink 4.5s infinite}
-  @keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-  .face .talk{opacity:0}
-  .talking .face .talk{animation:talk .22s ease-in-out infinite alternate}
-  .talking .face .lips{opacity:.35}
-  @keyframes talk{from{opacity:.95;transform:scaleY(.25)}to{opacity:.95;transform:scaleY(1.1)}}
-  .face .talk{transform-origin:100px 144px;transform-box:view-box}
-  .face .tear{animation:tear 2.4s ease-in infinite}
-  @keyframes tear{0%{transform:translateY(0);opacity:1}100%{transform:translateY(26px);opacity:0}}
   html.dark{color-scheme:dark}
   html.dark body{background:#0b1220;color:#e2e8f0}
   html.dark .bg-white{background-color:#111a2e}
@@ -62,7 +52,6 @@
   </div>
 </header>
 <main id="view" class="max-w-6xl mx-auto px-4 py-6"></main>
-<script src="/static/face.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
