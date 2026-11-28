@@ -84,8 +84,15 @@ def _openai(prov: str = "openai"):
     return _clients[prov]
 
 
-_KEY_STATUS = {401, 402, 403, 429}
+# 404 included: OpenRouter answers 404 when a key's own privacy or guardrail settings block the model, which the other key may
+# allow; a 404 for a wrong model id fails on both keys and is raised from the second call without moving the sticky switch.
+_KEY_STATUS = {401, 402, 403, 404, 429}
 _or_active = {"fallback": False}
+_no_reasoning_field: set[str] = set()
+
+
+class EmptyReplyError(RuntimeError):
+    pass
 
 
 def _is_key_error(e: Exception) -> bool:
@@ -121,6 +128,52 @@ def _create(prov: str, **kw):
     return r
 
 
+def _reasoning_effort() -> str:
+    v = os.getenv("OPENROUTER_REASONING_EFFORT")
+    return "low" if v is None else v.strip()
+
+
+def _reasoning_reserve() -> int:
+    try:
+        return max(0, int(os.getenv("OPENROUTER_REASONING_RESERVE") or 1024))
+    except ValueError:
+        return 1024
+
+
+def _reasoning_refused(e: Exception) -> bool:
+    msg = str(getattr(e, "message", "") or e).lower()
+    return getattr(e, "status_code", None) == 400 and "reasoning" in msg and ("mandatory" in msg or "cannot" in msg)
+
+
+def _or_complete(max_tokens: int | None = None, **kw):
+    """OpenRouter call. Reasoning tokens count against max_tokens on reasoning models, so the effort is set low and a reserve is
+    added on top of the caller's budget; a reply cut at the limit with no text is retried once with double the reserve."""
+    model = kw.get("model", "")
+    effort = "" if model in _no_reasoning_field else _reasoning_effort()
+    reserve = _reasoning_reserve()
+    for attempt in (1, 2):
+        args = dict(kw)
+        if max_tokens is not None:
+            args["max_tokens"] = max_tokens + reserve
+        if effort:
+            args["extra_body"] = {"reasoning": {"effort": effort}}
+        try:
+            r = _create("openrouter", **args)
+        except Exception as e:
+            if not (effort and _reasoning_refused(e)):
+                raise
+            _no_reasoning_field.add(model)
+            effort = ""
+            args.pop("extra_body", None)
+            r = _create("openrouter", **args)
+        choice = r.choices[0]
+        cut = getattr(choice, "finish_reason", None) == "length"
+        if choice.message.content or getattr(choice.message, "tool_calls", None) or not cut:
+            return r
+        reserve *= 2
+    raise EmptyReplyError("model returned no text")
+
+
 def _model(prov: str) -> str:
     return OPENROUTER_MODEL if prov == "openrouter" else OPENAI_MODEL
 
@@ -138,11 +191,11 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "chat")
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov in ("openai", "openrouter"):
-        r = _create(
-            prov, model=model or _model(prov), temperature=temperature,
-            **({"max_tokens": max_tokens} if prov == "openrouter" else {"max_completion_tokens": max_tokens}),
-            messages=[{"role": "system", "content": system}] + messages,
-        )
+        kw = dict(model=model or _model(prov), temperature=temperature, messages=[{"role": "system", "content": system}] + messages)
+        if prov == "openrouter":
+            r = _or_complete(max_tokens=max_tokens, **kw)
+        else:
+            r = _create(prov, max_completion_tokens=max_tokens, **kw)
         if r.usage:
             _log_usage(prov, model or _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
         return r.choices[0].message.content or ""
@@ -194,7 +247,8 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
                     for n, t in tools.items()]
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(max_steps):
-            r = _create(prov, model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
+            kw = dict(model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
+            r = _or_complete(max_tokens=2000, **kw) if prov == "openrouter" else _create(prov, **kw)
             if r.usage:
                 _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
             m = r.choices[0].message

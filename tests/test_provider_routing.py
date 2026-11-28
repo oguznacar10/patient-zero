@@ -2,7 +2,8 @@ import pytest
 
 from backend import llm, mood, store
 
-ENV = ["LLM_PROVIDER", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_API_KEY_FALLBACK", "AWS_ACCESS_KEY_ID", "AWS_PROFILE", "MOOD_MODEL"] + [
+ENV = ["LLM_PROVIDER", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_API_KEY_FALLBACK", "AWS_ACCESS_KEY_ID", "AWS_PROFILE", "MOOD_MODEL",
+       "OPENROUTER_REASONING_EFFORT", "OPENROUTER_REASONING_RESERVE"] + [
     f"LLM_PROVIDER_{r.upper()}" for r in ("patient", "feedback", "agent", "casegen", "mood")]
 
 
@@ -15,6 +16,7 @@ def clean(monkeypatch):
     monkeypatch.setattr(store, "kv_get", lambda *a, **k: None)
     llm._clients.clear()
     llm._or_active["fallback"] = False
+    llm._no_reasoning_field.clear()
 
 
 class FakeClient:
@@ -160,3 +162,107 @@ def test_bad_request_no_switch(monkeypatch):
     with pytest.raises(KeyErr):
         llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
     assert good.calls == []
+
+
+def test_guardrail_404_switches_key(monkeypatch):
+    bad, good = _setup(monkeypatch, 404)
+    assert llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter") == "hi"
+    assert llm._or_active["fallback"] is True
+
+
+def test_404_on_both_keys_raises_without_moving_the_switch(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    monkeypatch.setenv("OPENROUTER_API_KEY_FALLBACK", "y")
+    llm._clients["openrouter"], llm._clients["openrouter_fallback"] = FailingClient(404), FailingClient(404)
+    with pytest.raises(KeyErr):
+        llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
+    assert llm._or_active["fallback"] is False
+
+
+class Scripted(FakeClient):
+    """Returns (content, finish_reason) pairs in order, or raises a listed exception."""
+
+    def __init__(self, *steps):
+        super().__init__()
+        self.steps = list(steps)
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        text, finish = step
+        msg = type("M", (), {"content": text, "tool_calls": None, "model_dump": lambda self, **k: {"role": "assistant"}})()
+        return type("R", (), {"usage": None, "choices": [type("C", (), {"message": msg, "finish_reason": finish})()]})()
+
+
+def _or(monkeypatch, client):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    llm._clients["openrouter"] = client
+    return client
+
+
+def test_openrouter_sends_low_reasoning_and_headroom(monkeypatch):
+    c = _or(monkeypatch, Scripted(("Finally.", "stop")))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], max_tokens=250, prov="openrouter") == "Finally."
+    assert c.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
+    assert c.calls[0]["max_tokens"] == 250 + 1024
+
+
+def test_reasoning_env_overrides(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_REASONING_EFFORT", "")
+    monkeypatch.setenv("OPENROUTER_REASONING_RESERVE", "100")
+    c = _or(monkeypatch, Scripted(("ok", "stop")))
+    llm.chat("s", [{"role": "user", "content": "a"}], max_tokens=250, prov="openrouter")
+    assert "extra_body" not in c.calls[0] and c.calls[0]["max_tokens"] == 350
+
+
+def test_empty_length_reply_retries_with_double_reserve(monkeypatch):
+    c = _or(monkeypatch, Scripted(("", "length"), ("Waterworks are fine.", "stop")))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], max_tokens=250, prov="openrouter") == "Waterworks are fine."
+    assert [k["max_tokens"] for k in c.calls] == [250 + 1024, 250 + 2048]
+
+
+def test_still_empty_raises_clear_error(monkeypatch):
+    c = _or(monkeypatch, Scripted(("", "length"), ("", "length")))
+    with pytest.raises(llm.EmptyReplyError, match="model returned no text"):
+        llm.chat("s", [{"role": "user", "content": "a"}], max_tokens=250, prov="openrouter")
+    assert len(c.calls) == 2
+
+
+def test_empty_reply_that_was_not_cut_is_returned_as_before(monkeypatch):
+    c = _or(monkeypatch, Scripted(("", "stop")))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter") == ""
+    assert len(c.calls) == 1
+
+
+def test_mandatory_reasoning_400_retries_without_the_field_and_remembers(monkeypatch):
+    refused = KeyErr(400)
+    refused.args = ("Reasoning is mandatory for this endpoint and cannot be disabled",)
+    c = _or(monkeypatch, Scripted(refused, ("hi", "stop"), ("again", "stop")))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter") == "hi"
+    assert "extra_body" in c.calls[0] and "extra_body" not in c.calls[1]
+    assert llm.chat("s", [{"role": "user", "content": "b"}], prov="openrouter") == "again"
+    assert "extra_body" not in c.calls[2]
+
+
+def test_other_400_is_not_retried(monkeypatch):
+    c = _or(monkeypatch, Scripted(KeyErr(400)))
+    with pytest.raises(KeyErr):
+        llm.chat("s", [{"role": "user", "content": "a"}], prov="openrouter")
+    assert len(c.calls) == 1
+
+
+def test_backup_key_still_switches_with_reasoning(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    monkeypatch.setenv("OPENROUTER_API_KEY_FALLBACK", "y")
+    llm._clients["openrouter"] = Scripted(KeyErr(429))
+    good = llm._clients["openrouter_fallback"] = Scripted(("", "length"), ("hi", "stop"))
+    assert llm.chat("s", [{"role": "user", "content": "a"}], max_tokens=10, prov="openrouter") == "hi"
+    assert good.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}} and good.calls[1]["max_tokens"] == 10 + 2048
+
+
+def test_agent_loop_on_openrouter_gets_reasoning(monkeypatch):
+    c = _or(monkeypatch, Scripted(("done", "stop")))
+    out = llm.run_agent("s", "u", {}, prov="openrouter")
+    assert out["final"] == "done" and c.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}}
