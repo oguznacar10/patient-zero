@@ -32,6 +32,7 @@ function route() {
 let MODE = localStorage.mode || 'voice';
 const AREA = {orthopaedics: '🦴 Orthopaedics', dermatology: '🔬 Dermatology', internal_medicine: '🫀 Internal medicine'};
 let SPEC = AREA[localStorage.spec] ? localStorage.spec : '';
+const SOON = ['Cardiology', 'Neurology', 'Paediatrics', 'Psychiatry'];
 function logo(size) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 56 56" aria-hidden="true"><circle class="lg-ring" cx="28" cy="28" r="22" fill="none" stroke="#38bdf8" stroke-width="5" transform="rotate(-90 28 28)"/><path class="lg-beat" d="M8 29h11l4-9 6 17 5-12 3 4h11" fill="none" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
@@ -48,7 +49,8 @@ async function viewHome() {
     <div class="lg-fade" style="animation-delay:2.3s">
     <p class="text-slate-500 mt-3 text-lg">Talk to a patient. Find out what's wrong.</p></div>
     <div class="mt-8 flex flex-wrap justify-center gap-2 lg-fade" style="animation-delay:2.4s">${Object.entries(AREA).map(([k, n]) =>
-      `<button onclick="SPEC=localStorage.spec=(SPEC==='${k}'?'':'${k}');viewHome()" class="px-4 py-2 rounded-full text-sm border ${SPEC === k ? 'bg-sky-600 text-white border-sky-600 font-semibold' : 'bg-white text-slate-500'}">${n}</button>`).join('')}</div>
+      `<button onclick="SPEC=localStorage.spec=(SPEC==='${k}'?'':'${k}');viewHome()" class="px-4 py-2 rounded-full text-sm border ${SPEC === k ? 'bg-sky-600 text-white border-sky-600 font-semibold' : 'bg-white text-slate-500'}">${n}</button>`).join('')}
+      <div class="w-full flex flex-wrap justify-center gap-2 mt-1">${SOON.map(n => `<span class="px-3 py-1.5 rounded-full text-xs border border-dashed text-slate-400 opacity-70 cursor-not-allowed select-none" title="Coming soon">${n} <span class="ml-1 uppercase tracking-wide text-[10px]">soon</span></span>`).join('')}</div></div>
     <div class="w-full max-w-md mt-8 lg-fade" style="animation-delay:2.5s">
       <input id="lvl" type="range" min="0" max="3" step="1" value="${keys.indexOf(LEVEL)}" class="w-full accent-sky-600" oninput="LEVEL=localStorage.level=Object.keys(LEVELS)[this.value];$('#lvlName').textContent=LEVELS[LEVEL][0];$('#lvlDesc').textContent=LEVELS[LEVEL][2]">
       <div class="flex justify-between text-xs text-slate-400 mt-1">${keys.map(k => `<span>${LEVELS[k][0]}</span>`).join('')}</div>
