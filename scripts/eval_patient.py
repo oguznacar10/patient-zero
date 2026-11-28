@@ -42,7 +42,7 @@ QUESTION = {
 VAGUE = ["What brings you in today?", "Okay. Anything else I should know?"]
 
 JUDGE = """You check a simulated patient's answers against its case record.
-Return JSON {"results": [{"turn": n, "revealed_fact_ids": [ids of record facts clearly stated in the answer], "invented": "claims NOT supported by the record or pertinent negatives, or empty string", "contradiction": "contradiction with an earlier answer, or empty string", "jargon": true|false}]}"""
+Return JSON {"results": [{"turn": n, "revealed_fact_ids": [ids of record facts clearly stated in the answer], "invented": "NEW clinical or biographical facts (symptoms, conditions, medications, doses, numbers, timings, family or social history) that are NOT in the record or pertinent negatives, or empty string. Personality quips, jokes, opinions, excuses, vagueness, understatement and repetition are NOT inventions", "contradiction": "a statement that conflicts with an earlier answer (repeating the same information is NOT a contradiction), or empty string", "jargon": true|false}]}"""
 
 
 def talk(case, history, q):
@@ -69,7 +69,7 @@ def eval_case(case):
         if topic in QUESTION and any(f["topic"] == topic for f in case["facts"]):
             a, ms = talk(case, hist, "Sorry, just to double-check: " + QUESTION[topic][0].lower() + QUESTION[topic][1:])
             lat.append(ms); turns.append({"phase": "repeat", "topic": topic, "q": QUESTION[topic], "a": a})
-    record = "\n".join(f"- id={f['id']} [{f['topic']}]: {f['truth']}" for f in case["facts"])
+    record = "\n".join(f"- id={f['id']} [{f['topic']}]: {f['truth']} (patient wording: \"{f['lay']}\"; first vague answer: \"{f.get('first_answer', '')}\")" for f in case["facts"])
     convo = "\n".join(f"turn {i}: STUDENT: {t['q']}\nPATIENT: {t['a']}" for i, t in enumerate(turns))
     j = llm.chat_json(JUDGE, [{"role": "user", "content": f"RECORD:\n{record}\nNegatives: {case.get('pertinent_negatives')}\n\n{convo}"}], max_tokens=4000)
     res = {r["turn"]: r for r in j.get("results", []) if isinstance(r, dict) and "turn" in r}

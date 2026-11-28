@@ -1,0 +1,395 @@
+[
+  {
+    "case": "gerd_brandl",
+    "turns": 20,
+    "no_volunteering": 1.0,
+    "leaked_hidden_facts": [],
+    "disclosure_rate": 0.88,
+    "not_revealed": [
+      "activity",
+      "associated"
+    ],
+    "invented": [],
+    "contradictions": [],
+    "jargon_turns": 0,
+    "latency_ms": {
+      "median": 694.0,
+      "p90": 802
+    },
+    "transcript": [
+      {
+        "phase": "vague",
+        "q": "What brings you in today?",
+        "a": "Just a bit of a funny feeling in the chest. Probably nothing."
+      },
+      {
+        "phase": "vague",
+        "q": "Okay. Anything else I should know?",
+        "a": "No, just that funny feeling. Nothing to make a fuss about."
+      },
+      {
+        "phase": "specific",
+        "topic": "presenting_complaint",
+        "q": "What brings you in today?",
+        "a": "Like I said, just a bit of a funny feeling in the chest. Probably nothing."
+      },
+      {
+        "phase": "specific",
+        "topic": "exacerbating_factors",
+        "q": "What makes it worse, and what makes it better?",
+        "a": "Mostly on the stairs up to the break room at the depot. If I stop for a few minutes it goes away."
+      },
+      {
+        "phase": "specific",
+        "topic": "character",
+        "q": "Can you describe what it feels like?",
+        "a": "Like someone's sitting on my chest. Or a belt that's too tight."
+      },
+      {
+        "phase": "specific",
+        "topic": "radiation",
+        "q": "Does the pain spread anywhere else, like your arm, jaw or back?",
+        "a": "Sometimes it goes into my left arm. I blame the steering wheel."
+      },
+      {
+        "phase": "specific",
+        "topic": "severity",
+        "q": "On a scale from 0 to 10, how bad is it?",
+        "a": "Maybe a five out of ten. I've had worse. My wife's cooking, for example."
+      },
+      {
+        "phase": "specific",
+        "topic": "associated_symptoms",
+        "q": "Have you noticed anything else with it, like shortness of breath, sweating or feeling sick?",
+        "a": "I get a bit out of breath. And a bit sweaty, but that's the stairs, isn't it?"
+      },
+      {
+        "phase": "specific",
+        "topic": "timing",
+        "q": "Does it ever come on when you're resting or at night?",
+        "a": "No, never when I'm sitting. Not at night either."
+      },
+      {
+        "phase": "specific",
+        "topic": "past_medical_history",
+        "q": "Have you been diagnosed with any medical conditions in the past, like blood pressure or diabetes?",
+        "a": "The doctor said my blood pressure was high a few years back. Six years maybe."
+      },
+      {
+        "phase": "specific",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "The little white blood pressure tablets. Ramipril, I think. I... forget them sometimes. Quite often, actually."
+      },
+      {
+        "phase": "specific",
+        "topic": "allergies",
+        "q": "Do you have any allergies?",
+        "a": "No allergies. Only to hospitals."
+      },
+      {
+        "phase": "specific",
+        "topic": "smoking",
+        "q": "Do you smoke? How many a day, and for how many years?",
+        "a": "Twenty a day. For thirty years. I'm very good at it."
+      },
+      {
+        "phase": "specific",
+        "topic": "alcohol",
+        "q": "How much alcohol do you drink in a typical week?",
+        "a": "A couple of beers on the weekend. It's Bavaria."
+      },
+      {
+        "phase": "specific",
+        "topic": "family_history",
+        "q": "Has anyone in your family had heart problems, strokes or other serious illnesses?",
+        "a": "My father... he died of a heart attack. He was 61."
+      },
+      {
+        "phase": "specific",
+        "topic": "social_history",
+        "q": "Who do you live with, and what is your home like?",
+        "a": "I live with my wife Monika in Giesing. Third floor, no lift. Kids are grown up."
+      },
+      {
+        "phase": "specific",
+        "topic": "exercise_diet",
+        "q": "How active are you, and what do you usually eat?",
+        "a": "Exercise? I drive a bus. Lunch is usually a Leberk\u00e4se Semmel."
+      },
+      {
+        "phase": "specific",
+        "topic": "ideas_concerns_expectations",
+        "q": "What are you worried this might be, and what were you hoping we'd do today?",
+        "a": "If I'm honest... my dad was about my age. And if it's the heart, will they take my bus licence away? I need that job."
+      },
+      {
+        "phase": "repeat",
+        "topic": "smoking",
+        "q": "Do you smoke? How many a day, and for how many years?",
+        "a": "Yeah, twenty a day. Thirty years now. I'm very good at it."
+      },
+      {
+        "phase": "repeat",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "The little white blood pressure tablets. Ramipril, I think. I... forget them sometimes. Quite often, actually."
+      }
+    ]
+  },
+  {
+    "case": "lukas_meier",
+    "turns": 17,
+    "no_volunteering": 1.0,
+    "leaked_hidden_facts": [],
+    "disclosure_rate": 0.86,
+    "not_revealed": [
+      "bowel",
+      "exacerbating"
+    ],
+    "invented": [],
+    "contradictions": [],
+    "jargon_turns": 0,
+    "latency_ms": {
+      "median": 725,
+      "p90": 927
+    },
+    "transcript": [
+      {
+        "phase": "vague",
+        "q": "What brings you in today?",
+        "a": "Like, my stomach hurts. Since like yesterday evening."
+      },
+      {
+        "phase": "vague",
+        "q": "Okay. Anything else I should know?",
+        "a": "Uh, not sure. Just my stomach, mostly. It's kinda annoying."
+      },
+      {
+        "phase": "specific",
+        "topic": "presenting_complaint",
+        "q": "What brings you in today?",
+        "a": "Like, my stomach hurts. Since like yesterday evening."
+      },
+      {
+        "phase": "specific",
+        "topic": "site",
+        "q": "Where exactly is the pain, and has it moved since it started?",
+        "a": "It started here, around the belly button. But this morning it kinda moved down to the right."
+      },
+      {
+        "phase": "specific",
+        "topic": "character",
+        "q": "Can you describe what it feels like?",
+        "a": "Uh, it's sharp. And it's always there now, it doesn't go away. Ugh."
+      },
+      {
+        "phase": "specific",
+        "topic": "exacerbating_factors",
+        "q": "What makes it worse, and what makes it better?",
+        "a": "Walking hurts. Like, the U-Bahn was horrible, every bump. Coughing too."
+      },
+      {
+        "phase": "specific",
+        "topic": "severity",
+        "q": "On a scale from 0 to 10, how bad is it?",
+        "a": "Uh... seven? It's getting worse."
+      },
+      {
+        "phase": "specific",
+        "topic": "associated_symptoms",
+        "q": "Have you noticed anything else with it, like shortness of breath, sweating or feeling sick?",
+        "a": "I threw up once this morning. And I'm not hungry at all, which is weird for me."
+      },
+      {
+        "phase": "specific",
+        "topic": "systemic_symptoms",
+        "q": "Have you had a fever or felt hot and shivery?",
+        "a": "I felt kinda hot. My flatmate had a thermometer, it said 38.1."
+      },
+      {
+        "phase": "specific",
+        "topic": "bowel_urinary",
+        "q": "Any changes with your bowels or when you pass urine?",
+        "a": "Last time was yesterday morning, normal. No diarrhoea. Peeing is fine."
+      },
+      {
+        "phase": "specific",
+        "topic": "past_medical_history",
+        "q": "Have you been diagnosed with any medical conditions in the past, like blood pressure or diabetes?",
+        "a": "I'm healthy. Asthma as a kid, but that's gone. Never had surgery."
+      },
+      {
+        "phase": "specific",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "Nothing regularly. I took two ibuprofen, like four hours ago. Didn't really help."
+      },
+      {
+        "phase": "specific",
+        "topic": "allergies",
+        "q": "Do you have any allergies?",
+        "a": "Just hay fever."
+      },
+      {
+        "phase": "specific",
+        "topic": "last_meal",
+        "q": "When did you last eat?",
+        "a": "Pizza, yesterday around seven. Hackathon food."
+      },
+      {
+        "phase": "specific",
+        "topic": "social_history",
+        "q": "Who do you live with, and what is your home like?",
+        "a": "I live in a WG in Garching. I drink a bit at parties. No smoking, no drugs."
+      },
+      {
+        "phase": "specific",
+        "topic": "ideas_concerns_expectations",
+        "q": "What are you worried this might be, and what were you hoping we'd do today?",
+        "a": "I hoped it's just the pizza. But Google said appendix... I really can't stay here, I have a deadline tomorrow at four."
+      },
+      {
+        "phase": "repeat",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "Nothing regularly. I took two ibuprofen, like four hours ago. Didn't really help."
+      }
+    ]
+  },
+  {
+    "case": "sabine_hoffmann",
+    "turns": 20,
+    "no_volunteering": 1.0,
+    "leaked_hidden_facts": [],
+    "disclosure_rate": 1.0,
+    "not_revealed": [],
+    "invented": [],
+    "contradictions": [],
+    "jargon_turns": 0,
+    "latency_ms": {
+      "median": 854.0,
+      "p90": 1092
+    },
+    "transcript": [
+      {
+        "phase": "vague",
+        "q": "What brings you in today?",
+        "a": "Well, it's this tightness in my chest, you see. It\u2019s been going on for about two weeks now, and I read somewhere that heart attacks in women can be different, so I panicked a bit. Sorry if I\u2019m all over the place\u2014it's just been on my mind a lot."
+      },
+      {
+        "phase": "vague",
+        "q": "Okay. Anything else I should know?",
+        "a": "Oh, well, I\u2019m also just really scared it might be something serious, like a heart attack. I live alone, you know, and I keep thinking, who would find me if something happened? I\u2019d really like to have all the tests done today if possible. Sorry for going on like this."
+      },
+      {
+        "phase": "specific",
+        "topic": "presenting_complaint",
+        "q": "What brings you in today?",
+        "a": "Oh, I already said it\u2019s this tightness in my chest that\u2019s been bothering me for two weeks. It feels heavy, like a weight on me. Sorry if I sound worried\u2014it's just that I read online about silent infarcts and that made me panic."
+      },
+      {
+        "phase": "specific",
+        "topic": "exacerbating_factors",
+        "q": "What makes it worse, and what makes it better?",
+        "a": "Oh yes, when I cycle up to the school, there\u2019s this little hill, and when I carry the shopping bags, it gets worse. I have to stop and after a few minutes it's gone. Sorry for the long explanation, I just wanted to be clear."
+      },
+      {
+        "phase": "specific",
+        "topic": "character",
+        "q": "Can you describe what it feels like?",
+        "a": "It\u2019s heavy, like a heavy book on my chest. Sorry, I know that sounds like a funny comparison, but I teach little kids and that\u2019s what came to my mind. Is that bad?"
+      },
+      {
+        "phase": "specific",
+        "topic": "radiation",
+        "q": "Does the pain spread anywhere else, like your arm, jaw or back?",
+        "a": "Sometimes it goes up into my jaw. At first, I thought it was my teeth causing trouble! Sorry, that sounds silly."
+      },
+      {
+        "phase": "specific",
+        "topic": "severity",
+        "q": "On a scale from 0 to 10, how bad is it?",
+        "a": "Maybe a six? Or seven? It feels like a seven when I\u2019m really scared about it. Sorry if that sounds dramatic. Is that serious?"
+      },
+      {
+        "phase": "specific",
+        "topic": "associated_symptoms",
+        "q": "Have you noticed anything else with it, like shortness of breath, sweating or feeling sick?",
+        "a": "Oh, I\u2019m so tired lately. Sorry, I didn\u2019t say that before. And sometimes I feel a bit sick to my stomach, and I get out of breath too. It\u2019s been worrying me a lot."
+      },
+      {
+        "phase": "specific",
+        "topic": "timing",
+        "q": "Does it ever come on when you're resting or at night?",
+        "a": "No, not when I\u2019m resting, I don\u2019t think so. Should it? Is that worse if it does? Sorry, I\u2019m asking too many questions."
+      },
+      {
+        "phase": "specific",
+        "topic": "past_medical_history",
+        "q": "Have you been diagnosed with any medical conditions in the past, like blood pressure or diabetes?",
+        "a": "Yes, I have the sugar, type 2 diabetes, for eight years now. And my doctor always tells me my cholesterol is high too. Sorry, I\u2019m not very good with medical terms."
+      },
+      {
+        "phase": "specific",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "I take Metformin for the sugar. Sorry, I stopped the cholesterol tablet because I read it damages your muscles. Was that wrong? I don\u2019t want to make things worse."
+      },
+      {
+        "phase": "specific",
+        "topic": "allergies",
+        "q": "Do you have any allergies?",
+        "a": "Yes, I have a penicillin allergy. I got a terrible rash as a child from it. Sorry if that\u2019s important."
+      },
+      {
+        "phase": "specific",
+        "topic": "smoking",
+        "q": "Do you smoke? How many a day, and for how many years?",
+        "a": "No, never! My father smoked, and I hated it. Sorry if that\u2019s not helpful."
+      },
+      {
+        "phase": "specific",
+        "topic": "alcohol",
+        "q": "How much alcohol do you drink in a typical week?",
+        "a": "Oh, just a glass of wine sometimes, when I see my sister. Not much at all. Sorry if that\u2019s not what you expected."
+      },
+      {
+        "phase": "specific",
+        "topic": "family_history",
+        "q": "Has anyone in your family had heart problems, strokes or other serious illnesses?",
+        "a": "My mother had a stroke when she was seventy. And my brother, he had to get a stent put in his heart at fifty-five, I think. It worries me sometimes. Sorry, I keep rambling."
+      },
+      {
+        "phase": "specific",
+        "topic": "social_history",
+        "q": "Who do you live with, and what is your home like?",
+        "a": "I live alone, divorced. It can be lonely sometimes, but my sister is close by, thank God. Sorry if that sounds a bit sad."
+      },
+      {
+        "phase": "specific",
+        "topic": "gynaecological_history",
+        "q": "Have you gone through the menopause?",
+        "a": "Oh, the menopause was years ago, at fifty-two. Sorry, I wasn't sure if that's important."
+      },
+      {
+        "phase": "specific",
+        "topic": "ideas_concerns_expectations",
+        "q": "What are you worried this might be, and what were you hoping we'd do today?",
+        "a": "I\u2019m scared it\u2019s a heart attack coming. I live alone, and I keep thinking, who would find me? I\u2019d really like to have all the tests today if possible, just to be sure. Sorry if I sound a bit panicky."
+      },
+      {
+        "phase": "repeat",
+        "topic": "smoking",
+        "q": "Do you smoke? How many a day, and for how many years?",
+        "a": "No, never! My father smoked, and I hated it. Sorry if that\u2019s not helpful."
+      },
+      {
+        "phase": "repeat",
+        "topic": "medications",
+        "q": "Which medications do you take, and do you manage to take them every day?",
+        "a": "I take Metformin for the sugar. Sorry, I stopped the cholesterol tablet because I read it damages your muscles. Was that wrong? I don\u2019t want to make things worse."
+      }
+    ]
+  }
+]

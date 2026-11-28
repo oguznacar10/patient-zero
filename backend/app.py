@@ -61,6 +61,11 @@ def status():
             "bedrock_model": llm.BEDROCK_MODEL if llm.provider() == "bedrock" else None}
 
 
+@app.get("/api/usage")
+def usage():
+    return llm.usage_summary()
+
+
 @app.get("/api/cases")
 def cases():
     return [public_case(c) for c in load_cases().values()]

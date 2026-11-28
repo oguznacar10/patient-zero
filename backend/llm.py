@@ -20,6 +20,23 @@ def provider() -> str:
 
 
 _clients = {}
+USAGE_LOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "usage.jsonl")
+
+
+def _log_usage(prov: str, model: str, inp: int, out: int, kind: str):
+    os.makedirs(os.path.dirname(USAGE_LOG), exist_ok=True)
+    with open(USAGE_LOG, "a") as f:
+        f.write(json.dumps({"ts": time.time(), "provider": prov, "model": model, "kind": kind, "in": inp, "out": out}) + "\n")
+
+
+def usage_summary() -> dict:
+    tot = {}
+    if os.path.exists(USAGE_LOG):
+        for line in open(USAGE_LOG):
+            r = json.loads(line)
+            t = tot.setdefault(f"{r['provider']}:{r['model']}", {"calls": 0, "in": 0, "out": 0})
+            t["calls"] += 1; t["in"] += r["in"]; t["out"] += r["out"]
+    return tot
 
 
 def _bedrock():
@@ -45,12 +62,15 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
             modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
             inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
         )
+        u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "chat")
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov == "openai":
         r = _openai().chat.completions.create(
             model=OPENAI_MODEL, max_completion_tokens=max_tokens, temperature=temperature,
             messages=[{"role": "system", "content": system}] + messages,
         )
+        if r.usage:
+            _log_usage("openai", OPENAI_MODEL, r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
         return r.choices[0].message.content or ""
     return _mock(system, messages)
 
@@ -80,6 +100,7 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
         for _ in range(max_steps):
             r = _bedrock().converse(modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
                                     toolConfig=tool_cfg, inferenceConfig={"maxTokens": 2000, "temperature": 0.3})
+            u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "agent")
             out = r["output"]["message"]
             msgs.append(out)
             uses = [c["toolUse"] for c in out["content"] if "toolUse" in c]
@@ -100,6 +121,8 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(max_steps):
             r = _openai().chat.completions.create(model=OPENAI_MODEL, messages=msgs, tools=oa_tools, temperature=0.3)
+            if r.usage:
+                _log_usage("openai", OPENAI_MODEL, r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
             m = r.choices[0].message
             msgs.append(m.model_dump(exclude_none=True))
             if m.content:
