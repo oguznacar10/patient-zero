@@ -262,6 +262,36 @@ def test_backup_key_still_switches_with_reasoning(monkeypatch):
     assert good.calls[0]["extra_body"] == {"reasoning": {"effort": "low"}} and good.calls[1]["max_tokens"] == 10 + 2048
 
 
+@pytest.mark.parametrize("env,want", [(None, 20.0), ("7", 7.0), ("junk", 20.0)])
+def test_clients_get_request_timeout_and_one_retry(monkeypatch, env, want):
+    import sys
+    import types
+    made = []
+    fake = types.ModuleType("openai")
+    fake.OpenAI = lambda **kw: made.append(kw) or FakeClient("ok")
+    monkeypatch.setitem(sys.modules, "openai", fake)
+    if env is not None:
+        monkeypatch.setenv("LLM_TIMEOUT_S", env)
+    else:
+        monkeypatch.delenv("LLM_TIMEOUT_S", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    monkeypatch.setenv("OPENROUTER_API_KEY_FALLBACK", "y")
+    llm._openai("openai")
+    llm._openai("openrouter")
+    llm._or_client(True)
+    assert len(made) == 3
+    assert all(kw["timeout"] == want and kw["max_retries"] == 1 for kw in made)
+
+
+def test_slow_scorer_still_returns_unscored_within_its_own_limit(monkeypatch):
+    import time
+    monkeypatch.setenv("MOOD_TIMEOUT_S", "0.5")
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: time.sleep(2) or {"delta": 5})
+    t0 = time.time()
+    st = mood.update("s", CASE, "hello")
+    assert st["scored"] is False and st["delta"] == 0 and time.time() - t0 < 1.5
+
+
 def test_agent_loop_on_openrouter_gets_reasoning(monkeypatch):
     c = _or(monkeypatch, Scripted(("done", "stop")))
     out = llm.run_agent("s", "u", {}, prov="openrouter")

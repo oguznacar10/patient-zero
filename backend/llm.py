@@ -76,11 +76,23 @@ def _bedrock():
     return _clients["bedrock"]
 
 
+def _timeout_s() -> float:
+    try:
+        return max(1.0, float(os.getenv("LLM_TIMEOUT_S") or 20))
+    except ValueError:
+        return 20.0
+
+
+def _client_opts() -> dict:
+    """The SDK default is 600 s with 2 retries, which can hold a mood-scoring thread for minutes after its 6 s limit passed."""
+    return {"timeout": _timeout_s(), "max_retries": 1}
+
+
 def _openai(prov: str = "openai"):
     if prov not in _clients:
         from openai import OpenAI
-        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
-                          if prov == "openrouter" else OpenAI())
+        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"], **_client_opts())
+                          if prov == "openrouter" else OpenAI(**_client_opts()))
     return _clients[prov]
 
 
@@ -106,7 +118,7 @@ def _or_client(fallback: bool):
     if name not in _clients:
         from openai import OpenAI
         key = os.environ["OPENROUTER_API_KEY_FALLBACK" if fallback else "OPENROUTER_API_KEY"]
-        _clients[name] = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key)
+        _clients[name] = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key, **_client_opts())
     return _clients[name]
 
 
