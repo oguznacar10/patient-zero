@@ -15,9 +15,9 @@
   .glow{position:fixed;left:0;right:0;bottom:0;height:75vh;pointer-events:none;z-index:-1;
     background:radial-gradient(ellipse 70% 100% at 50% 100%,rgba(14,165,233,.55),rgba(37,99,235,.28) 40%,rgba(37,99,235,0) 75%);
     animation:rise 2.2s ease-out both, breathe 6s ease-in-out 2.2s infinite}
-  html.dark .glow{background:radial-gradient(ellipse 70% 100% at 50% 100%,rgba(56,189,248,.7),rgba(37,99,235,.45) 40%,rgba(37,99,235,0) 75%)}
+  html.dark .glow{background:radial-gradient(ellipse 70% 100% at 50% 100%,rgba(125,211,252,.95),rgba(56,189,248,.6) 30%,rgba(37,99,235,.3) 55%,rgba(37,99,235,0) 80%)}
   @keyframes rise{from{opacity:0;transform:translateY(40%)}to{opacity:1;transform:translateY(0)}}
-  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.7}}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.8}}
   html.dark{color-scheme:dark}
   html.dark body{background:#0b1220;color:#e2e8f0}
   html.dark .bg-white{background-color:#111a2e}
@@ -41,7 +41,7 @@
   html.dark input,html.dark textarea,html.dark select{background:#0b1220;color:#e2e8f0}
   html.dark pre{color:#cbd5e1}
 </style>
-<script>if(localStorage.theme==="dark"||(!localStorage.theme&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")</script>
+<script>document.documentElement.classList.add("dark")</script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 <header class="bg-white border-b sticky top-0 z-10">
@@ -53,7 +53,6 @@
       <a href="#/patients" class="hover:text-sky-600">Patients</a>
       <a href="#/create" class="hover:text-sky-600">Case creator</a>
     </nav>
-    <button id="themeBtn" class="border rounded-lg px-2 py-1 text-sm" title="Toggle dark mode" onclick="toggleTheme()"></button>
   </div>
 </header>
 <main id="view" class="max-w-6xl mx-auto px-4 py-6"></main>

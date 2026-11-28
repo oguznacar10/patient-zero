@@ -461,10 +461,3 @@ async function genCase() {
   } catch (e) { $('#genOut').textContent = e.message; }
   $('#genBtn').disabled = false; $('#genBtn').textContent = 'Generate patient';
 }
-
-function toggleTheme() {
-  const dark = document.documentElement.classList.toggle('dark');
-  localStorage.theme = dark ? 'dark' : 'light'; themeIcon();
-}
-function themeIcon() { $('#themeBtn').textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙'; }
-themeIcon();
