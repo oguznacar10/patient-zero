@@ -1,0 +1,278 @@
+const STUDENT = localStorage.vipStudent || 'demo';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {'content-type': 'application/json'}, ...opts});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+let STATUS = {};
+let pollTimer = null;
+const card = (inner, cls = '') => `<div class="bg-white rounded-2xl shadow-sm border p-5 ${cls}">${inner}</div>`;
+const bar = (v, max = 5, color = 'bg-sky-500') => `<div class="h-2 bg-slate-100 rounded"><div class="h-2 rounded ${color}" style="width:${Math.round(100 * (v || 0) / max)}%"></div></div>`;
+const fmtTime = iso => new Date(iso).toLocaleString([], {weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+
+window.addEventListener('hashchange', route);
+init();
+async function init() {
+  STATUS = await api('/api/status');
+  $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? 'OpenAI Realtime' : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
+  route();
+}
+function route() {
+  clearInterval(pollTimer);
+  const [, page, arg] = location.hash.split('/');
+  if (page !== 'room') stopVoice();
+  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, create: viewCreate}[page] || viewDashboard)(arg);
+}
+
+/* ---------------- Dashboard (the autonomous agent) ---------------- */
+async function viewDashboard() {
+  const render = async () => {
+    const d = await api(`/api/students/${STUDENT}/dashboard`);
+    const days = Math.ceil((new Date(d.profile.exam_date) - new Date()) / 864e5);
+    const skills = Object.entries(d.skill_names).map(([k, n]) => {
+      const v = d.stats.skill_avg[k];
+      return `<div class="mb-2"><div class="flex justify-between text-sm"><span>${n}</span><span class="text-slate-500">${v ?? '–'}/5</span></div>${bar(v, 5, v < 2.5 ? 'bg-rose-400' : v < 3.5 ? 'bg-amber-400' : 'bg-emerald-500')}</div>`;
+    }).join('');
+    const missed = Object.entries(d.stats.missed_critical_topics).slice(0, 6).map(([t, n]) =>
+      `<span class="inline-block bg-rose-50 text-rose-700 text-xs rounded-full px-2 py-1 mr-1 mb-1">${t.replaceAll('_', ' ')} ×${n}</span>`).join('') || '<span class="text-sm text-slate-400">nothing yet</span>';
+    const plan = d.plan.filter(p => !p.done).map(p => `
+      <div class="flex items-start gap-3 py-3 border-b last:border-0">
+        <div class="text-xs text-slate-500 w-28 shrink-0">${fmtTime(p.start)}<br>${p.duration_min} min</div>
+        <div class="flex-1"><div class="font-medium">${esc(p.case_name)}</div><div class="text-sm text-slate-600">Focus: ${esc(p.focus)}</div><div class="text-xs text-slate-400">${esc(p.reason)}</div></div>
+        <button class="text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${p.case_id}','${STATUS.voice ? 'voice' : 'text'}')">Start</button>
+      </div>`).join('') || '<div class="text-sm text-slate-400 py-2">No sessions booked yet. Do a first interview, the coach plans the rest.</div>';
+    const icon = {message: '💬', practice_booked: '📅', case_generated: '🧬', session_done: '✅', agent_run: '🤖'};
+    const events = d.events.map(e => {
+      const p = e.payload, t = new Date(e.ts * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+      const txt = {message: `<b>${esc(p.title)}</b><div class="text-slate-600">${esc(p.body)}</div>`,
+        practice_booked: `Booked <b>${esc(p.case_name)}</b> for ${fmtTime(p.start)} – ${esc(p.focus)}`,
+        case_generated: `Created new patient <b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc(p.brief)}</div>`,
+        session_done: `Interview with ${esc(p.case_name)}: <a class="text-sky-600" href="#/feedback/${p.session_id}">${p.critical_coverage}% critical facts</a>`,
+        agent_run: `Agent woke up (${esc(p.trigger)})`}[e.kind] || e.kind;
+      return `<div class="flex gap-3 py-2 border-b last:border-0 text-sm"><span>${icon[e.kind] || '•'}</span><div class="flex-1">${txt}</div><span class="text-xs text-slate-400">${t}</span></div>`;
+    }).join('') || '<div class="text-sm text-slate-400">No activity yet.</div>';
+    $('#view').innerHTML = `
+      <div class="grid md:grid-cols-3 gap-5">
+        ${card(`<div class="text-sm text-slate-500">OSCE exam</div><div class="text-3xl font-bold">${days} days</div>
+          <div class="text-sm text-slate-500 mb-3">${d.profile.exam_date} · ${d.stats.sessions_done} interviews done</div>
+          <details class="text-sm"><summary class="cursor-pointer text-sky-600">Settings</summary>
+            <label class="block mt-2">Exam date <input id="pExam" type="date" value="${d.profile.exam_date}" class="border rounded px-2 py-1 w-full"></label>
+            <label class="block mt-2">TUMonline calendar (iCal URL) <input id="pIcs" value="${esc(d.profile.calendar_ics_url)}" placeholder="https://campus.tum.de/...ical" class="border rounded px-2 py-1 w-full"></label>
+            <button class="mt-2 bg-slate-800 text-white rounded px-3 py-1" onclick="saveProfile()">Save</button></details>`)}
+        ${card(`<div class="font-semibold mb-3">Communication skills</div>${skills}`)}
+        ${card(`<div class="font-semibold mb-2">Repeatedly missed critical topics</div>${missed}
+          <div class="mt-4 text-xs text-slate-500">Subscribe to your agent-planned sessions:</div>
+          <a class="text-sm text-sky-600 break-all" href="/api/students/${STUDENT}/calendar.ics">${location.origin}/api/students/${STUDENT}/calendar.ics</a>`)}
+      </div>
+      <div class="grid md:grid-cols-2 gap-5 mt-5">
+        ${card(`<div class="flex items-center mb-2"><div class="font-semibold">Practice plan (booked by your coach)</div></div>${plan}`)}
+        ${card(`<div class="flex items-center mb-2"><div class="font-semibold">🤖 Coach agent activity</div>
+          <span class="ml-2 text-xs ${d.agent_running ? 'text-amber-600' : 'text-slate-400'}">${d.agent_running ? 'thinking…' : 'idle'}</span>
+          <button class="ml-auto text-sm border rounded-lg px-3 py-1" onclick="runAgent(this)">Wake agent now</button></div>
+          <div class="max-h-96 overflow-auto">${events}</div>
+          ${d.runs[0] ? `<details class="mt-3 text-xs"><summary class="cursor-pointer text-slate-500">Last run: tool trace (${d.runs[0].trace.length} steps, ${d.runs[0].seconds}s)</summary>
+            <pre class="whitespace-pre-wrap bg-slate-50 p-2 rounded mt-1">${esc(d.runs[0].trace.map(t => t.type === 'tool' ? `→ ${t.name}(${JSON.stringify(t.args)})` : `💭 ${t.text}`).join('\n'))}\n\n${esc(d.runs[0].final)}</pre></details>` : ''}`)}
+      </div>`;
+  };
+  await render();
+  pollTimer = setInterval(render, 5000);
+}
+async function saveProfile() {
+  await api(`/api/students/${STUDENT}/profile`, {method: 'PUT', body: JSON.stringify({exam_date: $('#pExam').value, calendar_ics_url: $('#pIcs').value})});
+  route();
+}
+async function runAgent(btn) {
+  btn.disabled = true; btn.textContent = 'Agent working…';
+  try { await api(`/api/students/${STUDENT}/agent/run`, {method: 'POST'}); } catch (e) { alert(e.message); }
+  route();
+}
+
+/* ---------------- Patients ---------------- */
+async function viewPatients() {
+  const cases = await api('/api/cases');
+  $('#view').innerHTML = `<h1 class="text-2xl font-bold mb-1">Choose a patient</h1>
+    <p class="text-slate-500 mb-5">You only see what you'd know walking into the room. Everything else, you have to ask.</p>
+    <div class="grid md:grid-cols-3 gap-5">${cases.map(c => card(`
+      <div class="text-4xl mb-2">${c.avatar || '🧑'}</div>
+      <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
+      <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
+      <div class="text-sm mt-2">${esc(c.setting)}</div>
+      <div class="text-xs text-slate-500 mt-2 italic">${esc(c.personality)}</div>
+      ${c.generated ? '<span class="inline-block mt-2 text-xs bg-violet-50 text-violet-700 rounded-full px-2 py-0.5">generated</span>' : ''}
+      <div class="flex gap-2 mt-4">
+        <button class="flex-1 bg-sky-600 text-white rounded-lg py-2 text-sm disabled:opacity-40" ${STATUS.voice ? '' : 'disabled title="needs OpenAI key"'} onclick="startSession('${c.id}','voice')">🎙️ Voice</button>
+        <button class="flex-1 border rounded-lg py-2 text-sm" onclick="startSession('${c.id}','text')">⌨️ Text</button>
+      </div>`)).join('')}</div>`;
+}
+async function startSession(caseId, mode) {
+  const {session_id} = await api('/api/session', {method: 'POST', body: JSON.stringify({case_id: caseId, student: STUDENT, mode})});
+  sessionStorage.mode = mode; sessionStorage.caseId = caseId;
+  location.hash = `#/room/${session_id}`;
+}
+
+/* ---------------- Interview room ---------------- */
+let V = null; // voice state
+let T = [];   // transcript
+async function viewRoom(sid) {
+  const mode = sessionStorage.mode || 'text';
+  const c = (await api('/api/cases')).find(x => x.id === sessionStorage.caseId) || {};
+  T = [];
+  $('#view').innerHTML = `
+    <div class="grid md:grid-cols-3 gap-5">
+      ${card(`<div class="flex flex-col items-center text-center">
+        <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 flex items-center justify-center text-6xl transition">${c.avatar || '🧑'}</div>
+        <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
+        <div class="text-sm mt-2">${esc(c.setting)}</div>
+        <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
+        <div id="lat" class="text-xs text-slate-400 mt-1"></div>
+        ${mode === 'voice' ? `<button id="muteBtn" class="mt-3 border rounded-lg px-3 py-1 text-sm" onclick="toggleMute()">Mute mic</button>` : ''}
+        <button class="mt-6 w-full bg-emerald-600 text-white rounded-lg py-2" onclick="endSession('${sid}')">End interview & get feedback</button>
+      </div>`)}
+      ${card(`<div class="font-semibold mb-2">Conversation</div>
+        <div id="log" class="h-[28rem] overflow-auto space-y-2 pr-1"></div>
+        <form id="chatForm" class="flex gap-2 mt-3"><input id="msg" autocomplete="off" class="flex-1 border rounded-lg px-3 py-2" placeholder="${mode === 'voice' ? 'Just talk – or type here as fallback' : 'Ask the patient…'}"><button class="bg-sky-600 text-white rounded-lg px-4">Send</button></form>`, 'md:col-span-2')}
+    </div>`;
+  $('#chatForm').onsubmit = async e => {
+    e.preventDefault();
+    const m = $('#msg').value.trim(); if (!m) return; $('#msg').value = '';
+    if (V && V.dc && V.dc.readyState === 'open') {
+      V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'user', content: [{type: 'input_text', text: m}]}}));
+      V.dc.send(JSON.stringify({type: 'response.create'}));
+      T.push({role: 'user', text: m, ts: Date.now() / 1000}); V.tStop = performance.now(); renderLog(); return;
+    }
+    T.push({role: 'user', text: m}); renderLog(); setAvatar('thinking');
+    try { const r = await api(`/api/session/${sid}/chat`, {method: 'POST', body: JSON.stringify({message: m})});
+      T.push({role: 'patient', text: r.reply}); $('#lat').textContent = `response ${r.latency_ms} ms`; }
+    catch (err) { T.push({role: 'system', text: err.message}); }
+    setAvatar('idle'); renderLog();
+  };
+  if (mode === 'voice') {
+    try { await startVoice(sid); } catch (err) { $('#vstate').textContent = 'Voice failed: ' + err.message + ' – use text.'; }
+  } else {
+    const r = await api(`/api/session/${sid}/opening`, {method: 'POST'});
+    T.push({role: 'patient', text: r.reply}); renderLog();
+  }
+}
+function renderLog() {
+  const log = $('#log'); if (!log) return;
+  log.innerHTML = T.filter(t => t.text || t.pending).map(t => t.role === 'system'
+    ? `<div class="text-xs text-rose-600">${esc(t.text)}</div>`
+    : `<div class="flex ${t.role === 'user' ? 'justify-end' : ''}"><div class="max-w-[80%] rounded-2xl px-3 py-2 text-sm ${t.role === 'user' ? 'bg-sky-600 text-white' : 'bg-slate-100'}">${esc(t.text || '…')}</div></div>`).join('');
+  log.scrollTop = log.scrollHeight;
+}
+function setAvatar(s) {
+  const a = $('#avatar'); if (!a) return;
+  a.classList.toggle('pulse', s === 'speaking'); a.classList.toggle('listen', s === 'listening');
+  a.style.opacity = s === 'thinking' ? .6 : 1;
+  const st = $('#vstate'); if (st && V) st.textContent = {speaking: 'Patient is speaking…', listening: 'Listening…', thinking: 'Thinking…', idle: 'Your turn – just speak'}[s] || '';
+}
+async function startVoice(sid) {
+  const tok = await api(`/api/session/${sid}/realtime`, {method: 'POST'});
+  V = {sid, lat: [], items: {}};
+  V.pc = new RTCPeerConnection();
+  V.audio = new Audio(); V.audio.autoplay = true;
+  V.pc.ontrack = e => V.audio.srcObject = e.streams[0];
+  V.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+  V.pc.addTrack(V.mic.getTracks()[0]);
+  V.dc = V.pc.createDataChannel('oai-events');
+  V.dc.onopen = () => { V.dc.send(JSON.stringify({type: 'response.create'})); setAvatar('thinking'); };
+  V.dc.onmessage = e => onRealtime(JSON.parse(e.data));
+  const offer = await V.pc.createOffer(); await V.pc.setLocalDescription(offer);
+  const r = await fetch(`https://api.openai.com/v1/realtime/calls?model=${encodeURIComponent(tok.model)}`, {
+    method: 'POST', body: offer.sdp, headers: {Authorization: `Bearer ${tok.client_secret}`, 'Content-Type': 'application/sdp'}});
+  if (!r.ok) throw new Error('realtime connect ' + r.status);
+  await V.pc.setRemoteDescription({type: 'answer', sdp: await r.text()});
+  V.saver = setInterval(() => saveTranscript(sid), 4000);
+}
+function entry(itemId, role) {
+  if (!V.items[itemId]) { V.items[itemId] = {role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
+  return V.items[itemId];
+}
+function onRealtime(ev) {
+  switch (ev.type) {
+    case 'input_audio_buffer.speech_started': setAvatar('listening'); break;
+    case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
+    case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
+    case 'conversation.item.input_audio_transcription.completed': {
+      const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog(); break; }
+    case 'output_audio_buffer.started': case 'response.output_audio.delta': {
+      if (V.tStop) { const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
+        const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`; }
+      setAvatar('speaking'); break; }
+    case 'response.output_audio_transcript.delta': { const e = entry(ev.item_id, 'patient'); e.text += ev.delta; renderLog(); break; }
+    case 'response.output_audio_transcript.done': { const e = entry(ev.item_id, 'patient'); e.text = ev.transcript; e.pending = false;
+      if (V.lastLat) { e.latency_ms = V.lastLat; V.lastLat = null; } renderLog(); break; }
+    case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': setAvatar('idle'); break;
+    case 'error': T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
+  }
+}
+function toggleMute() { if (!V) return; const t = V.mic.getTracks()[0]; t.enabled = !t.enabled; $('#muteBtn').textContent = t.enabled ? 'Mute mic' : 'Unmute mic'; }
+function stopVoice() {
+  if (!V) return; clearInterval(V.saver);
+  try { V.mic.getTracks().forEach(t => t.stop()); V.pc.close(); } catch (e) {}
+  V = null;
+}
+async function saveTranscript(sid) {
+  const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms}) => ({role, text, ts, latency_ms}));
+  await api(`/api/session/${sid}/transcript`, {method: 'PUT', body: JSON.stringify({transcript: tr})});
+}
+async function endSession(sid) {
+  if (V) { await saveTranscript(sid); stopVoice(); }
+  $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
+  await api(`/api/session/${sid}/end`, {method: 'POST'});
+  location.hash = `#/feedback/${sid}`;
+}
+
+/* ---------------- Feedback ---------------- */
+async function viewFeedback(sid) {
+  const s = await api(`/api/session/${sid}`);
+  const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
+  const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations'};
+  const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
+      <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>
+      <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
+      ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
+  const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
+  $('#view').innerHTML = `
+    <div class="grid md:grid-cols-3 gap-5">
+      ${card(`<div class="text-sm text-slate-500">Critical facts elicited</div><div class="text-5xl font-bold ${f.critical_coverage >= 70 ? 'text-emerald-600' : f.critical_coverage >= 40 ? 'text-amber-500' : 'text-rose-500'}">${f.critical_coverage}%</div>
+        <div class="text-sm text-slate-500">all facts: ${f.coverage}%${f.latency?.median_ms ? ` · patient reply median ${f.latency.median_ms} ms` : ''}</div>
+        <p class="mt-3 text-sm">${esc(f.summary)}</p>
+        <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach agent is already planning your next sessions. <a class="text-sky-700 underline" href="#/">See plan</a></div>`)}
+      ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2"><div class="flex justify-between text-sm"><span>${names[k]}</span><span>${v}/5</span></div>${bar(v)}<div class="text-xs text-slate-500 mt-0.5">${esc((f.skill_comments || {})[k] || '')}</div></div>`).join('')}`, 'md:col-span-2')}
+    </div>
+    <div class="grid md:grid-cols-2 gap-5 mt-5">
+      ${card(`<div class="font-semibold mb-2">What the patient was hiding</div>${facts}`)}
+      <div class="space-y-5">
+        ${card(`<div class="font-semibold mb-2">Strengths</div><ul class="list-disc ml-5 text-sm">${(f.strengths || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+          <div class="font-semibold mt-3 mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm">${(f.improvements || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+          ${(f.missed_red_flags || []).length ? `<div class="font-semibold mt-3 mb-2 text-rose-600">Missed red flags</div><ul class="list-disc ml-5 text-sm">${f.missed_red_flags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`)}
+        ${card(`<div class="font-semibold mb-2">Structured history (extracted from your interview)</div>${hist}
+          <details class="mt-3 text-sm"><summary class="cursor-pointer text-sky-600">Reveal examiner diagnosis</summary><p class="mt-1">${esc(f.diagnosis)}</p></details>`)}
+      </div>
+    </div>`;
+}
+
+/* ---------------- Case creator ---------------- */
+function viewCreate() {
+  $('#view').innerHTML = card(`<h1 class="text-2xl font-bold mb-1">Case creator</h1>
+    <p class="text-slate-500 mb-4">For teachers: describe a patient in one or two sentences. VIP Coach builds the full case – hidden facts, lay language, personality – and checks it before saving.</p>
+    <textarea id="brief" rows="3" class="w-full border rounded-lg p-3" placeholder="e.g. 45-year-old female architect with new-onset headaches, perfectionist and irritated, hides that she takes her husband's painkillers daily"></textarea>
+    <button id="genBtn" class="mt-3 bg-violet-600 text-white rounded-lg px-4 py-2" onclick="genCase()">Generate patient</button>
+    <div id="genOut" class="mt-5"></div>`);
+}
+async function genCase() {
+  const b = $('#brief').value.trim(); if (!b) return;
+  $('#genBtn').disabled = true; $('#genBtn').textContent = 'Generating…';
+  try {
+    const c = await api('/api/cases/generate', {method: 'POST', body: JSON.stringify({brief: b})});
+    $('#genOut').innerHTML = `<div class="flex items-center gap-3"><span class="text-4xl">${c.avatar}</span><div><div class="font-semibold">${esc(c.name)}, ${c.age}</div><div class="text-sm text-slate-500">${esc(c.occupation)}</div></div>
+      <button class="ml-auto bg-sky-600 text-white rounded-lg px-3 py-1" onclick="startSession('${c.id}','${STATUS.voice ? 'voice' : 'text'}')">Interview now</button></div>
+      <p class="text-sm mt-2 italic">${esc(c.personality.summary)}</p>
+      <table class="text-sm mt-3 w-full"><tr class="text-left text-slate-500"><th>Topic</th><th>Patient says</th><th>Disclosure</th></tr>
+      ${c.facts.map(f => `<tr class="border-t"><td class="py-1 pr-2">${esc(f.topic)}</td><td class="pr-2">${esc(f.lay)}</td><td>${f.disclosure}</td></tr>`).join('')}</table>`;
+  } catch (e) { $('#genOut').textContent = e.message; }
+  $('#genBtn').disabled = false; $('#genBtn').textContent = 'Generate patient';
+}

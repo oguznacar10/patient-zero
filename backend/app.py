@@ -1,0 +1,222 @@
+"""VIP Coach API: virtual patient (voice + text), feedback coach, autonomous training agent, case creator."""
+import datetime as dt
+import os
+import time
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import agent, casegen, feedback, llm, store
+from .patient import get_case, instructions, load_cases, public_case
+
+REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
+TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+app = FastAPI(title="VIP Coach")
+
+
+def _students():
+    rows = store._db.execute("SELECT DISTINCT student FROM sessions").fetchall()
+    return [r["student"] for r in rows]
+
+
+@app.on_event("startup")
+def _start():
+    agent.scheduler(_students)
+
+
+class NewSession(BaseModel):
+    case_id: str
+    student: str = "demo"
+    mode: str = "voice"
+
+
+class ChatIn(BaseModel):
+    message: str
+
+
+class TranscriptIn(BaseModel):
+    transcript: list[dict]
+
+
+class BriefIn(BaseModel):
+    brief: str
+
+
+class ProfileIn(BaseModel):
+    name: str | None = None
+    exam_date: str | None = None
+    calendar_ics_url: str | None = None
+    sessions_per_week: int | None = None
+
+
+@app.get("/api/status")
+def status():
+    return {"llm_provider": llm.provider(), "voice": bool(os.getenv("OPENAI_API_KEY")), "realtime_model": REALTIME_MODEL,
+            "bedrock_model": llm.BEDROCK_MODEL if llm.provider() == "bedrock" else None}
+
+
+@app.get("/api/cases")
+def cases():
+    return [public_case(c) for c in load_cases().values()]
+
+
+@app.get("/api/cases/{case_id}/full")
+def case_full(case_id: str):
+    try:
+        return get_case(case_id)
+    except KeyError:
+        raise HTTPException(404, "case not found")
+
+
+@app.post("/api/cases/generate")
+def generate_case(b: BriefIn):
+    try:
+        return casegen.generate(b.brief)
+    except Exception as e:
+        raise HTTPException(502, f"case generation failed: {e}")
+
+
+@app.post("/api/session")
+def new_session(b: NewSession):
+    try:
+        get_case(b.case_id)
+    except KeyError:
+        raise HTTPException(404, "case not found")
+    return {"session_id": store.new_session(b.student, b.case_id, b.mode)}
+
+
+def _session(sid: str) -> dict:
+    s = store.get_session(sid)
+    if not s:
+        raise HTTPException(404, "session not found")
+    return s
+
+
+@app.post("/api/session/{sid}/realtime")
+def realtime_token(sid: str):
+    """Mint a short-lived OpenAI Realtime client secret; the browser connects via WebRTC directly."""
+    s = _session(sid)
+    key = os.getenv("OPENAI_API_KEY")
+    if not key:
+        raise HTTPException(503, "voice unavailable: OPENAI_API_KEY not set (use text mode)")
+    c = get_case(s["case_id"])
+    body = {"session": {
+        "type": "realtime", "model": REALTIME_MODEL, "instructions": instructions(c, "voice"),
+        "audio": {"input": {"transcription": {"model": TRANSCRIBE_MODEL, "language": "en"},
+                            "turn_detection": {"type": "semantic_vad", "eagerness": "medium"}},
+                  "output": {"voice": c.get("voice", "alloy")}}}}
+    r = httpx.post("https://api.openai.com/v1/realtime/client_secrets", json=body,
+                   headers={"Authorization": f"Bearer {key}"}, timeout=20)
+    if r.status_code >= 400:
+        raise HTTPException(502, f"OpenAI realtime error: {r.text[:300]}")
+    d = r.json()
+    return {"client_secret": d.get("value") or d.get("client_secret", {}).get("value"), "model": REALTIME_MODEL}
+
+
+@app.post("/api/session/{sid}/chat")
+def chat(sid: str, b: ChatIn):
+    s = _session(sid)
+    c = get_case(s["case_id"])
+    tr = s["transcript"]
+    tr.append({"role": "user", "text": b.message, "ts": time.time()})
+    msgs = [{"role": "assistant" if t["role"] == "patient" else "user", "content": t["text"]} for t in tr]
+    if msgs[0]["role"] == "assistant":
+        msgs.insert(0, {"role": "user", "content": "(The student enters the room.)"})
+    t0 = time.time()
+    try:
+        reply = llm.chat(instructions(c, "text"), msgs, max_tokens=250, temperature=0.8).strip()
+    except Exception as e:
+        raise HTTPException(502, f"LLM error: {e}")
+    tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})
+    store.update_session(sid, transcript=tr)
+    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"]}
+
+
+@app.post("/api/session/{sid}/opening")
+def opening(sid: str):
+    s = _session(sid)
+    c = get_case(s["case_id"])
+    tr = s["transcript"] or [{"role": "patient", "text": c["opening_line"], "ts": time.time()}]
+    store.update_session(sid, transcript=tr)
+    return {"reply": tr[0]["text"]}
+
+
+@app.put("/api/session/{sid}/transcript")
+def put_transcript(sid: str, b: TranscriptIn):
+    _session(sid)
+    store.update_session(sid, transcript=b.transcript)
+    return {"ok": True}
+
+
+@app.post("/api/session/{sid}/end")
+def end_session(sid: str):
+    s = _session(sid)
+    c = get_case(s["case_id"])
+    fb = feedback.grade(c, s["transcript"])
+    lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
+    fb["latency"] = {"turns": len(lat), "median_ms": sorted(lat)[len(lat) // 2] if lat else None, "max_ms": max(lat) if lat else None}
+    store.update_session(sid, ended=time.time(), feedback=fb)
+    plan = store.kv_get(f"plan:{s['student']}", [])
+    for p in plan:
+        if p["case_id"] == s["case_id"] and not p["done"]:
+            p["done"] = True
+            break
+    store.kv_set(f"plan:{s['student']}", plan)
+    store.add_event(s["student"], "session_done", {"session_id": sid, "case_id": c["id"], "case_name": c["name"],
+                                                   "critical_coverage": fb["critical_coverage"]})
+    agent.run_async(s["student"], f"student finished an interview with {c['name']} ({fb['critical_coverage']}% critical facts)")
+    return fb
+
+
+@app.get("/api/session/{sid}")
+def get_session(sid: str):
+    return _session(sid)
+
+
+@app.get("/api/students/{student}/dashboard")
+def dashboard(student: str):
+    return {"profile": agent.profile(student), "stats": agent.skill_stats(student), "skill_names": agent.SKILL_NAMES,
+            "plan": store.kv_get(f"plan:{student}", []), "events": store.list_events(student, 40),
+            "runs": store.kv_get(f"runs:{student}", [])[:5], "agent_running": student in agent._running,
+            "sessions": [{"id": s["id"], "case_id": s["case_id"], "started": s["started"],
+                          "critical_coverage": (s["feedback"] or {}).get("critical_coverage")} for s in store.list_sessions(student, 20)]}
+
+
+@app.put("/api/students/{student}/profile")
+def put_profile(student: str, b: ProfileIn):
+    p = agent.profile(student) | {k: v for k, v in b.model_dump().items() if v is not None}
+    store.kv_set(f"profile:{student}", p)
+    return p
+
+
+@app.post("/api/students/{student}/agent/run")
+def run_agent(student: str):
+    return agent.run(student, "manual run requested from dashboard")
+
+
+@app.get("/api/students/{student}/calendar.ics")
+def calendar(student: str):
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VIP Coach//EN", "X-WR-CALNAME:VIP Coach practice"]
+    for p in store.kv_get(f"plan:{student}", []):
+        a = dt.datetime.fromisoformat(p["start"])
+        b = a + dt.timedelta(minutes=p["duration_min"])
+        lines += ["BEGIN:VEVENT", f"UID:{p['id']}@vipcoach", f"DTSTAMP:{dt.datetime.utcnow():%Y%m%dT%H%M%SZ}",
+                  f"DTSTART:{a:%Y%m%dT%H%M%S}", f"DTEND:{b:%Y%m%dT%H%M%S}",
+                  f"SUMMARY:VIP practice: {p['case_name']}", f"DESCRIPTION:Focus: {p['focus']}. {p['reason']}".replace("\n", " "),
+                  "END:VEVENT"]
+    lines.append("END:VCALENDAR")
+    return PlainTextResponse("\r\n".join(lines), media_type="text/calendar")
+
+
+@app.get("/")
+def index():
+    return FileResponse(FRONTEND / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=FRONTEND), name="static")

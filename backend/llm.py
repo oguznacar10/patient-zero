@@ -1,0 +1,139 @@
+"""Provider-agnostic LLM access: AWS Bedrock (Converse API), OpenAI, or an offline mock."""
+import json
+import os
+import re
+import time
+
+BEDROCK_MODEL = os.getenv("BEDROCK_MODEL_ID", "eu.anthropic.claude-sonnet-4-5-20250929-v1:0")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
+
+def provider() -> str:
+    p = os.getenv("LLM_PROVIDER")
+    if p:
+        return p
+    if os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("AWS_PROFILE"):
+        return "bedrock"
+    if os.getenv("OPENAI_API_KEY"):
+        return "openai"
+    return "mock"
+
+
+_clients = {}
+
+
+def _bedrock():
+    if "bedrock" not in _clients:
+        import boto3
+        _clients["bedrock"] = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "eu-central-1"))
+    return _clients["bedrock"]
+
+
+def _openai():
+    if "openai" not in _clients:
+        from openai import OpenAI
+        _clients["openai"] = OpenAI()
+    return _clients["openai"]
+
+
+def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: float = 0.7, prov: str | None = None) -> str:
+    """messages: [{"role": "user"|"assistant", "content": str}]"""
+    prov = prov or provider()
+    if prov == "bedrock":
+        msgs = [{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages]
+        r = _bedrock().converse(
+            modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
+            inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
+        )
+        return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
+    if prov == "openai":
+        r = _openai().chat.completions.create(
+            model=OPENAI_MODEL, max_completion_tokens=max_tokens, temperature=temperature,
+            messages=[{"role": "system", "content": system}] + messages,
+        )
+        return r.choices[0].message.content or ""
+    return _mock(system, messages)
+
+
+def chat_json(system: str, messages: list[dict], max_tokens: int = 2000, prov: str | None = None) -> dict:
+    text = chat(system + "\n\nRespond with a single JSON object only, no prose, no markdown fences.",
+                messages, max_tokens=max_tokens, temperature=0.0, prov=prov)
+    return parse_json(text)
+
+
+def parse_json(text: str) -> dict:
+    text = text.strip()
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError(f"no JSON in model output: {text[:200]}")
+    return json.loads(m.group(0))
+
+
+def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: str | None = None) -> dict:
+    """Tool-using agent loop. tools: name -> {"description", "schema", "fn"}. Returns {"final", "trace"}."""
+    prov = prov or provider()
+    trace = []
+    if prov == "bedrock":
+        tool_cfg = {"tools": [{"toolSpec": {"name": n, "description": t["description"],
+                                            "inputSchema": {"json": t["schema"]}}} for n, t in tools.items()]}
+        msgs = [{"role": "user", "content": [{"text": user}]}]
+        for _ in range(max_steps):
+            r = _bedrock().converse(modelId=BEDROCK_MODEL, system=[{"text": system}], messages=msgs,
+                                    toolConfig=tool_cfg, inferenceConfig={"maxTokens": 2000, "temperature": 0.3})
+            out = r["output"]["message"]
+            msgs.append(out)
+            uses = [c["toolUse"] for c in out["content"] if "toolUse" in c]
+            text = "".join(c.get("text", "") for c in out["content"])
+            if text:
+                trace.append({"type": "thought", "text": text})
+            if not uses:
+                return {"final": text, "trace": trace}
+            results = []
+            for u in uses:
+                res = _call_tool(tools, u["name"], u["input"], trace)
+                results.append({"toolResult": {"toolUseId": u["toolUseId"], "content": [{"json": res}]}})
+            msgs.append({"role": "user", "content": results})
+        return {"final": "(step limit reached)", "trace": trace}
+    if prov == "openai":
+        oa_tools = [{"type": "function", "function": {"name": n, "description": t["description"], "parameters": t["schema"]}}
+                    for n, t in tools.items()]
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for _ in range(max_steps):
+            r = _openai().chat.completions.create(model=OPENAI_MODEL, messages=msgs, tools=oa_tools, temperature=0.3)
+            m = r.choices[0].message
+            msgs.append(m.model_dump(exclude_none=True))
+            if m.content:
+                trace.append({"type": "thought", "text": m.content})
+            if not m.tool_calls:
+                return {"final": m.content or "", "trace": trace}
+            for tc in m.tool_calls:
+                res = _call_tool(tools, tc.function.name, json.loads(tc.function.arguments or "{}"), trace)
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(res)})
+        return {"final": "(step limit reached)", "trace": trace}
+    return _mock_agent(tools, trace)
+
+
+def _call_tool(tools, name, args, trace):
+    t0 = time.time()
+    try:
+        res = tools[name]["fn"](**args) if name in tools else {"error": f"unknown tool {name}"}
+    except Exception as e:  # tool errors are returned to the model, not raised
+        res = {"error": str(e)}
+    if not isinstance(res, dict):
+        res = {"result": res}
+    trace.append({"type": "tool", "name": name, "args": args, "result": res, "ms": int((time.time() - t0) * 1000)})
+    return res
+
+
+def _mock(system, messages):
+    last = messages[-1]["content"] if messages else ""
+    if "JSON" in system:
+        return "{}"
+    return f"(offline mock) You said: {last[:80]}"
+
+
+def _mock_agent(tools, trace):
+    for name in ("get_student_profile", "list_cases", "find_free_slots"):
+        if name in tools:
+            _call_tool(tools, name, {}, trace)
+    return {"final": "(offline mock) No LLM configured; the agent only read the profile.", "trace": trace}

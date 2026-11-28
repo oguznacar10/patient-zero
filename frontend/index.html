@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIP Coach – Virtual Interview Patient</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{font-family:Inter,system-ui,sans-serif}
+  .pulse{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(14,165,233,.5)}50%{box-shadow:0 0 0 22px rgba(14,165,233,0)}}
+  .listen{animation:listen 1.6s ease-in-out infinite}
+  @keyframes listen{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.45)}50%{box-shadow:0 0 0 14px rgba(16,185,129,0)}}
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+<header class="bg-white border-b sticky top-0 z-10">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-6">
+    <a href="#/" class="flex items-center gap-2 font-bold text-lg"><span class="text-2xl">🩺</span>VIP Coach</a>
+    <nav class="flex gap-4 text-sm">
+      <a href="#/" class="hover:text-sky-600">Dashboard</a>
+      <a href="#/patients" class="hover:text-sky-600">Patients</a>
+      <a href="#/create" class="hover:text-sky-600">Case creator</a>
+    </nav>
+    <div class="ml-auto text-xs text-slate-500" id="status"></div>
+  </div>
+</header>
+<main id="view" class="max-w-6xl mx-auto px-4 py-6"></main>
+<script src="/static/app.js"></script>
+</body>
+</html>

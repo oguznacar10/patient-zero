@@ -1,0 +1,54 @@
+"""Feedback coach: grades a finished interview against the case's ground truth."""
+from . import llm
+
+SKILLS = ["open_questions", "empathy", "structure", "lay_language", "summarising", "ice"]
+
+SYSTEM = """You are an experienced clinical communication examiner (OSCE) grading a medical student's history-taking interview with a simulated patient.
+You get the patient's hidden case record (ground truth facts with ids) and the transcript.
+Be strict and evidence-based: a fact counts as ELICITED only if the student asked about that topic and the patient revealed it in the transcript. Quote the student's question.
+Return JSON:
+{
+ "facts": [{"id": "<fact id>", "elicited": true|false, "evidence": "<short quote of the student question or empty>"}],
+ "skills": {"open_questions": 0-5, "empathy": 0-5, "structure": 0-5, "lay_language": 0-5, "summarising": 0-5, "ice": 0-5},
+ "skill_comments": {"<skill>": "<one sentence with a concrete example from the transcript>"},
+ "strengths": ["..."], "improvements": ["... concrete, actionable ..."],
+ "missed_red_flags": ["..."],
+ "history": {"presenting_complaint": "", "history_of_presenting_complaint": "", "past_medical_history": "", "medications": "", "allergies": "", "family_history": "", "social_history": "", "ice": "", "working_diagnosis": "what a student should suspect from what was elicited"},
+ "summary": "2 sentences, encouraging but honest"
+}
+Skills: open_questions = starts open, uses open questions before closed; empathy = acknowledges feelings; structure = logical flow (e.g. SOCRATES, PMH, meds, FH, SH); lay_language = avoids jargon; summarising = summarises back to the patient; ice = explores ideas, concerns, expectations."""
+
+
+def grade(case: dict, transcript: list[dict]) -> dict:
+    facts = "\n".join(f"- id={f['id']} topic={f['topic']} critical={f['critical']}: {f['truth']}" for f in case["facts"])
+    convo = "\n".join(f"{'STUDENT' if t['role'] == 'user' else 'PATIENT'}: {t['text']}" for t in transcript if t.get("text"))
+    if not convo.strip():
+        return empty(case)
+    user = f"CASE RECORD ({case['name']}):\n{facts}\nDiagnosis (examiner only): {case['diagnosis']}\n\nTRANSCRIPT:\n{convo}"
+    try:
+        g = llm.chat_json(SYSTEM, [{"role": "user", "content": user}], max_tokens=3000)
+    except Exception as e:
+        return empty(case) | {"error": f"grading failed: {e}"}
+    return finalize(case, g)
+
+
+def finalize(case: dict, g: dict) -> dict:
+    by_id = {f["id"]: f for f in g.get("facts", []) if isinstance(f, dict) and "id" in f}
+    facts = []
+    for f in case["facts"]:
+        r = by_id.get(f["id"], {})
+        facts.append({"id": f["id"], "topic": f["topic"], "truth": f["truth"], "critical": f["critical"],
+                      "elicited": bool(r.get("elicited")), "evidence": r.get("evidence", "")})
+    crit = [f for f in facts if f["critical"]]
+    g["facts"] = facts
+    g["coverage"] = round(100 * sum(f["elicited"] for f in facts) / max(1, len(facts)))
+    g["critical_coverage"] = round(100 * sum(f["elicited"] for f in crit) / max(1, len(crit)))
+    skills = g.get("skills") or {}
+    g["skills"] = {s: max(0, min(5, int(skills.get(s, 0) or 0))) for s in SKILLS}
+    g["diagnosis"] = case["diagnosis"]
+    return g
+
+
+def empty(case: dict) -> dict:
+    return finalize(case, {"facts": [], "skills": {}, "strengths": [], "improvements": ["No conversation recorded."],
+                           "summary": "No conversation recorded.", "history": {}})

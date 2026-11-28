@@ -1,0 +1,6 @@
+.env
+.venv/
+__pycache__/
+data/vip.db
+data/cases_generated/
+*.pyc
