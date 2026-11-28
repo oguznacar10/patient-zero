@@ -22,11 +22,17 @@ test('all played returns the full text', () => {
   assert.strictEqual(heardPart(REPLY, 60), REPLY);
 });
 
-test('bracket tags and speaker marks take no time', () => {
+test('speaker marks take no time, bracket tags take one word of time each', () => {
   const tagged = '[sighs] [nervous] Anna: He has been tired. Tobias: Tired.';
-  const h = heardPart(tagged, 0.3 + 3 / 2.2);
-  assert.strictEqual(h, '[sighs] [nervous] Anna: He has been');
-  assert.strictEqual(heardPart(tagged, 0.3 + 5 / 2.2), tagged);
+  assert.strictEqual(heardPart(tagged, 0.3 + 3.01 / 2.2), '[sighs] [nervous] Anna: He');
+  assert.strictEqual(heardPart(tagged, 0.3 + 2.01 / 2.2), '');
+  assert.strictEqual(heardPart(tagged, 0.3 + 7.01 / 2.2), tagged);
+  assert.strictEqual(heardPart('Anna: He is tired.', 0.3 + 2.01 / 2.2), 'Anna: He is');
+});
+
+test('a reply made only of tags is cut when nothing played, so it is never spoken late', () => {
+  assert.strictEqual(heardPart('[sighs]', 0), '');
+  assert.strictEqual(heardPart('[sighs]', 5), '[sighs]');
 });
 
 test('cut never lands mid-word', () => {
