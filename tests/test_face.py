@@ -147,7 +147,7 @@ def test_same_disease_second_patient():
     c, gerd = cases["ingrid_lechner"], cases["gerd_brandl"]
     assert c["diagnosis"] == gerd["diagnosis"]
     assert face.avatar_for(c) == "c98240cb-78df-4ddf-a042-000ffa1821e6"
-    assert face.FACE_VOICES["ingrid_lechner"] == face.INGRID_LECHNER_VOICE == "8fwYhwfiWkLjR4FKLHSQ"
+    assert face.FACE_VOICES["ingrid_lechner"] == face.INGRID_LECHNER_VOICE == "2JRpkyPsVmVREtjBQ2Yo"
     assert face.INGRID_LECHNER_VOICE != face.FACE_VOICES["helga_wimmer"]
     assert {f["id"] for f in gerd["facts"]} <= {f["id"] for f in c["facts"]}
     assert set(gerd["pertinent_negatives"]) <= set(c["pertinent_negatives"])

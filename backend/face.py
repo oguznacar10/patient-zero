@@ -58,18 +58,16 @@ def max_seconds() -> int:
         return 170
 
 
-# Elise Hart - Warm, Clear & Engaging.
-INGRID_LECHNER_VOICE = "8fwYhwfiWkLjR4FKLHSQ"
-
-# Voices picked by ear for the live face (full ElevenLabs model); other cases keep tts.voice_for.
+INGRID_LECHNER_VOICE = "2JRpkyPsVmVREtjBQ2Yo"  # PZ Ingrid Lechner (designed)
+# Designed per patient with ElevenLabs voice design (eleven_ttv_v3), picked by ear on 2026-11-29.
 FACE_VOICES = {
-    "felix_schroeder": "wWWn96OtTHu1sn8SRGEr",  # Hale v3 - Expressive
-    "gerd_brandl": "wAGzRVkxKEs8La0lmdrE",  # Sully
-    "helga_wimmer": "5u41aNhyCU6hXOcjPPv0",  # Carol - Relatable, Real, Cool, Senior
-    "jonas_becker": "UgBBYS2sOqTuMpoF3BR0",  # Mark - Natural Conversations
-    "markus_vogel": "c6SfcYrb2t09NHXiT80T",  # Jarnathan - warm, confident, versatile
-    "monika_seidl": "dMyQqiVXTU80dDl2eNK8",  # Eryn - Natural, Conversational
-    "thomas_reiter": "7EzWGsX10sAS4c9m9cPf",  # Jack John - Natural
+    "felix_schroeder": "P0hOBV24ANkeldsHkNEf",  # PZ Felix Schroeder
+    "gerd_brandl": "IL9cGg56WWIJanULO3kI",  # PZ Gerd Brandl
+    "helga_wimmer": "s75aSxRaBtJjBoYdYdBU",  # PZ Helga Wimmer
+    "jonas_becker": "qHJoKMuub41byGkUTaEA",  # PZ Jonas Becker
+    "markus_vogel": "U4CCdphyGOI8OzP69Zpo",  # PZ Markus Vogel
+    "monika_seidl": "pJaGphQvnFQj1VmMsoM2",  # PZ Monika Seidl
+    "thomas_reiter": "1ljO0tB1vvKkZGIqm4pV",  # PZ Thomas Reiter
     "ingrid_lechner": INGRID_LECHNER_VOICE,
 }
 
