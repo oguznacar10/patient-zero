@@ -17,7 +17,7 @@ init();
 async function init() {
   $('#hdrLogo').innerHTML = logo(28);
   STATUS = await api('/api/status');
-  $('#status').innerHTML = `Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
+  $('#status').innerHTML = `${STATUS.face === 'anam' && STATUS.voice ? 'Live face: <b>Anam</b> · ' : ''}Patient voice: <b>${STATUS.voice ? (STATUS.voice_engine === 'elevenlabs' ? 'ElevenLabs v4' : 'OpenAI Realtime') : 'off (text mode)'}</b> · Agent LLM: <b>${esc(STATUS.llm_provider)}</b>`;
   route();
 }
 function route() {
@@ -25,7 +25,7 @@ function route() {
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
   document.getElementById('opModal')?.remove();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, plan: viewDashboard}[page] || viewHome)(arg);
+  ({patients: viewPatients, room: viewRoom, reflect: viewReflectRoute, feedback: viewFeedback, plan: viewDashboard}[page] || viewHome)(arg);
 }
 
 /* ---------------- Home: title, difficulty, start ---------------- */
@@ -180,8 +180,10 @@ async function startSession(caseId, mode, difficulty) {
 /* ---------------- Interview room ---------------- */
 let V = null; // voice state
 let T = [];   // transcript
+let COACH = false; // presenter view: live meter, guard step and last event
 async function viewRoom(sid) {
   const mode = sessionStorage.mode || 'text';
+  COACH = coachOn(location.search); const meter = COACH ? '' : ' hidden';
   const [cases, sess] = await Promise.all([api('/api/cases'), api('/api/session/' + sid).catch(() => ({}))]);
   const c = cases.find(x => x.id === (sess.case_id || sessionStorage.caseId)) || {}; window.ROOM_CASE = c;
   T = [];
@@ -190,8 +192,8 @@ async function viewRoom(sid) {
       ${card(`<div class="flex flex-col items-center text-center">
         <div class="relative">
           <div id="avatar" class="w-36 h-36 rounded-full bg-sky-100 border-8 flex items-center justify-center text-6xl transition-all duration-700">${c.avatar || '🧑'}</div>
-          <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition" title="how the patient feels"></div>
-          <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500"></div>
+          <div id="emo" class="absolute -bottom-1 -right-1 w-12 h-12 rounded-full bg-white shadow flex items-center justify-center text-2xl transition${meter}" title="how the patient feels"></div>
+          <div id="toast" class="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold rounded-full px-2 py-0.5 opacity-0 transition-opacity duration-500${meter}"></div>
         </div>
         <div class="font-semibold text-lg mt-3">${esc(c.name)}</div><div class="text-sm text-slate-500">${c.age} · ${esc(c.occupation)}</div>
         <div class="mt-1">${levelBadge(sessionStorage.level)}</div>
@@ -201,11 +203,15 @@ async function viewRoom(sid) {
           <div class="mt-2 font-semibold">Their diagnosis: ${esc(c.referral.prior_diagnosis)}</div>
           <div class="mt-1 text-amber-800">Your job: take the history and give your second opinion. Were they right?</div></div>` : ''}
         ${c.student_brief ? `<div class="w-full mt-3 text-left text-xs bg-amber-100 text-amber-800 rounded-lg p-2"><b>Your brief:</b> ${esc(c.student_brief)}</div>` : ''}
-        <div class="w-full mt-4 text-left"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
+        <div class="w-full mt-4 text-left${meter}"><div class="flex justify-between text-xs text-slate-500"><span>Patient's trust in you</span><span id="trustVal"></span></div>
           <div class="h-2.5 bg-slate-100 rounded-full mt-1"><div id="trustBar" class="h-2.5 rounded-full transition-all duration-700" style="width:0"></div></div>
-          <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div></div>
+          <div id="emoLabel" class="text-xs text-slate-500 mt-1"></div>
+          <div id="coachLine" class="text-xs text-amber-500 mt-1"></div></div>
         <div id="vstate" class="mt-4 text-sm text-slate-500">${mode === 'voice' ? 'Connecting…' : 'Text mode'}</div>
         <div id="lat" class="text-xs text-slate-400 mt-1"></div>
+        ${mode === 'voice' ? `<div class="mt-3 flex items-center gap-2"><span class="text-sm font-medium">Mic</span>
+          ${['hold', 'open'].map(k => `<button id="mode_${k}" onclick="setTalkMode('${k}')" class="text-sm rounded-full px-3 py-1 border">${k === 'hold' ? 'Hold to talk' : 'Open mic'}</button>`).join('')}</div>
+          <button id="talkBtn" class="mt-3 w-full rounded-lg py-3 text-sm border select-none touch-none"></button>` : ''}
         ${mode === 'voice' ? `<button id="muteBtn" class="mt-3 border rounded-lg px-3 py-1 text-sm" onclick="toggleMute()">Mute mic</button>` : ''}
         <button class="mt-6 w-full bg-emerald-600 text-white rounded-lg py-2" onclick="${c.referral ? `askOpinion('${sid}')` : `endSession('${sid}')`}">${c.referral ? 'End interview & give second opinion' : 'End interview & get feedback'}</button>
       </div>`)}
@@ -217,9 +223,10 @@ async function viewRoom(sid) {
   $('#chatForm').onsubmit = async e => {
     e.preventDefault();
     const m = $('#msg').value.trim(); if (!m) return; $('#msg').value = '';
+    if (faceSend(m)) return;
     if (V && V.dc && V.dc.readyState === 'open') {
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'user', content: [{type: 'input_text', text: m}]}}));
-      V.dc.send(JSON.stringify({type: 'response.create'}));
+      V.mute = false; V.dc.send(JSON.stringify({type: 'response.create'}));
       T.push({role: 'user', text: m, ts: Date.now() / 1000}); V.tStop = performance.now(); renderLog(); reportMood(sid, m); return;
     }
     T.push({role: 'user', text: m}); renderLog(); setAvatar('thinking');
@@ -240,10 +247,13 @@ const EMO = {calm: ['😌', 'calm'], anxious: ['😟', 'anxious'], scared: ['�
 const trustColor = t => t < 35 ? '#f43f5e' : t < 65 ? '#f59e0b' : '#10b981';
 function setMood(m) {
   if (!m || !$('#trustBar')) return;
+  $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
+  // Without the presenter switch the student reads the patient, so nothing below is drawn.
+  if (!COACH) return;
   const col = trustColor(m.trust);
   $('#trustBar').style.width = m.trust + '%'; $('#trustBar').style.background = col; $('#trustVal').textContent = m.trust + '/100';
   $('#avatar').style.borderColor = col;
-  $('#avatar').classList.toggle('tremble', ['scared', 'anxious'].includes(m.emotion) && m.trust < 35);
+  if (m.guard_step) $('#coachLine').textContent = coachText(m);
   const [icon, label] = EMO[m.emotion] || ['🙂', m.emotion]; $('#emo').textContent = icon;
   $('#emoLabel').textContent = `feels ${label}` + (m.trust < 35 ? ' · holding back' : m.trust >= 65 ? ' · opening up' : '');
   if (m.delta) {
@@ -252,11 +262,11 @@ function setMood(m) {
     t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 2500);
   }
 }
-async function reportMood(sid, text) {
+async function reportMood(sid, text, interrupted) {
   const last = [...T].reverse().find(t => t.role === 'patient' && t.text);
   try {
-    const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : ''})});
-    setMood(m);
+    const m = await api(`/api/session/${sid}/mood`, {method: 'POST', body: JSON.stringify({text, last_patient: last ? last.text : '', interrupted: !!interrupted})});
+    setMood(m); faceContext(m.state_text);
     if (V && V.dc && V.dc.readyState === 'open')
       V.dc.send(JSON.stringify({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: m.state_text}]}}));
   } catch (e) {}
@@ -274,9 +284,10 @@ function setAvatar(s) {
   a.style.opacity = s === 'thinking' ? .6 : 1;
   const st = $('#vstate'); if (st && V) st.textContent = {speaking: 'Patient is speaking…', listening: 'Listening…', thinking: 'Thinking…', idle: 'Your turn – just speak'}[s] || '';
 }
-async function startVoice(sid) {
+async function startVoice(sid, noFace) {
+  if (!noFace && await startFace(sid)) return;
   const tok = await api(`/api/session/${sid}/realtime`, {method: 'POST'});
-  V = {sid, lat: [], items: {}, engine: tok.engine || 'openai'};
+  V = {sid, lat: [], items: {}, engine: tok.engine || 'openai', talkMode: talkMode(localStorage.talkMode), held: {ptr: false, key: false}, talking: false, muted: false};
   V.pc = new RTCPeerConnection();
   V.audio = new Audio(); V.audio.autoplay = true;
   if (V.engine === 'elevenlabs') {
@@ -284,6 +295,7 @@ async function startVoice(sid) {
     V.audio.onended = () => setAvatar('idle');
   } else V.pc.ontrack = e => V.audio.srcObject = e.streams[0];
   V.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+  applyMic(); bindTalk();
   V.pc.addTrack(V.mic.getTracks()[0]);
   V.dc = V.pc.createDataChannel('oai-events');
   V.dc.onopen = () => { V.dc.send(JSON.stringify({type: 'response.create'})); setAvatar('thinking'); };
@@ -296,7 +308,7 @@ async function startVoice(sid) {
   V.saver = setInterval(() => saveTranscript(sid), 4000);
 }
 function entry(itemId, role) {
-  if (!V.items[itemId]) { V.items[itemId] = {role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
+  if (!V.items[itemId]) { V.items[itemId] = {id: itemId, role, text: '', pending: true, ts: Date.now() / 1000}; T.push(V.items[itemId]); }
   return V.items[itemId];
 }
 const stripTags = t => (t || '').replace(/\[[^\]]{1,40}\]\s*/g, '').replace(/(\b\w+): \1 here:/g, '$1:').trim();
@@ -306,23 +318,54 @@ function markLatency() {
   const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`;
 }
 async function speakEL(e, text) {
+  V.saying = e;
   const r = await api(`/api/session/${V.sid}/say`, {method: 'POST', body: JSON.stringify({text})});
-  if (!V) return; V.audio.src = r.url; V.audio.play().catch(() => {});
+  if (!V || e.cut) return; if (V.saying === e) V.saying = null; V.audio.src = r.url; V.playing = e; V.audio.play().catch(() => {});
   if (V.lastLat) e.latency_ms = V.lastLat;
+}
+// quiet: errors for this event are expected (nothing to cancel, item already gone) and must not reach the student.
+function rtSend(ev, quiet) {
+  if (V.dc.readyState !== 'open') return;
+  if (quiet) { ev.event_id = `cut_${Math.random().toString(36).slice(2, 10)}`; V.cutAt = performance.now(); }
+  V.dc.send(JSON.stringify(ev));
+}
+// The Realtime conversation must hold only what the student heard: swap the full reply for the heard part.
+function cutReply(e, seconds) {
+  if (V.playing === e) V.playing = null; if (V.saying === e) V.saying = null;
+  if (!e || !e.raw || e.cut) return;
+  const heard = heardPart(e.raw, seconds); if (heard === e.raw) return;
+  const said = stripTags(heard).replace(/[\s.,;:!?-]+$/, '');
+  e.cut = true; e.text = said ? said + '...' : ''; renderLog();
+  rtSend({type: 'conversation.item.delete', item_id: e.id}, true);
+  if (said) rtSend({type: 'conversation.item.create', item: {type: 'message', role: 'assistant', content: [{type: 'output_text', text: said + '...'}]}});
+  rtSend({type: 'conversation.item.create', item: {type: 'message', role: 'system', content: [{type: 'input_text', text: 'You were cut off: the student talked over you and did not hear the rest of your last reply.'}]}});
+}
+// A reply cancelled by a talk-over was never heard, so it leaves the log and the conversation.
+function dropReply(e) {
+  e.cancelled = true; e.pending = false; e.text = ''; renderLog();
+  if (!e.deleted) { e.deleted = true; rtSend({type: 'conversation.item.delete', item_id: e.id}, true); }
 }
 function onRealtime(ev) {
   switch (ev.type) {
-    case 'response.output_text.delta': { const e = entry(ev.item_id, 'patient'); e.raw = (e.raw || '') + ev.delta; e.text = stripTags(e.raw); renderLog(); break; }
-    case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
+    case 'response.output_text.delta': { const e = entry(ev.item_id, 'patient'); if (V.mute || e.cancelled) { dropReply(e); break; }
+      e.raw = (e.raw || '') + ev.delta; e.text = stripTags(e.raw); renderLog(); break; }
+    case 'response.output_text.done': { const e = entry(ev.item_id, 'patient'); if (V.mute || e.cancelled) { dropReply(e); break; }
+      e.raw = ev.text || e.raw; e.text = stripTags(e.raw); e.pending = false;
       renderLog(); speakEL(e, e.raw); break; }
     case 'input_audio_buffer.speech_started':
-      if (V.engine === 'elevenlabs' && !V.audio.paused) V.audio.pause();
+      if (V.engine === 'elevenlabs') {
+        if (!V.audio.paused || V.saying) V.cutNext = true;
+        if (!V.audio.paused) { V.audio.pause(); cutReply(V.playing, V.audio.currentTime); }
+        if (V.saying) cutReply(V.saying, 0);
+        V.mute = true; rtSend({type: 'response.cancel'}, true);
+        Object.values(V.items).forEach(e => { if (e.role === 'patient' && e.pending) dropReply(e); });
+      }
       setAvatar('listening'); break;
     case 'input_audio_buffer.speech_stopped': V.tStop = performance.now(); setAvatar('thinking'); break;
-    case 'input_audio_buffer.committed': entry(ev.item_id, 'user'); renderLog(); break;
+    case 'input_audio_buffer.committed': V.mute = false; entry(ev.item_id, 'user'); renderLog(); break;
     case 'conversation.item.input_audio_transcription.completed': {
       const e = entry(ev.item_id, 'user'); e.text = (ev.transcript || '').trim(); e.pending = false; renderLog();
-      if (e.text) reportMood(V.sid, e.text); break; }
+      if (e.text) { if (V.cutNext) { e.interrupted = true; V.cutNext = false; } reportMood(V.sid, e.text, e.interrupted); } break; }
     case 'output_audio_buffer.started': case 'response.output_audio.delta': {
       if (V.tStop) { const ms = Math.round(performance.now() - V.tStop); V.lat.push(ms); V.lastLat = ms; V.tStop = null;
         const sorted = [...V.lat].sort((a, b) => a - b); $('#lat').textContent = `last reply after ${ms} ms · median ${sorted[sorted.length >> 1]} ms`; }
@@ -331,17 +374,72 @@ function onRealtime(ev) {
     case 'response.output_audio_transcript.done': { const e = entry(ev.item_id, 'patient'); e.text = ev.transcript; e.pending = false;
       if (V.lastLat) { e.latency_ms = V.lastLat; V.lastLat = null; } renderLog(); break; }
     case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': setAvatar('idle'); break;
-    case 'error': T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
+    case 'error': if (ev.error?.event_id?.startsWith('cut_') || performance.now() - (V.cutAt || -1e9) < 2000 && /cancel|no active response|not found|does not exist/i.test(ev.error?.message || '')) break;
+      T.push({role: 'system', text: ev.error?.message || 'realtime error'}); renderLog(); break;
   }
 }
-function toggleMute() { if (!V) return; const t = V.mic.getTracks()[0]; t.enabled = !t.enabled; $('#muteBtn').textContent = t.enabled ? 'Mute mic' : 'Unmute mic'; }
-function stopVoice() {
-  if (!V) return; clearInterval(V.saver);
+function toggleMute() { if (!V) return; V.muted = !V.muted; applyMic(); $('#muteBtn').textContent = V.muted ? 'Unmute mic' : 'Mute mic'; }
+// Hold to talk: a disabled track sends silence, so the server's own turn detection ends the turn on release.
+function applyMic() {
+  if (V && V.mic) V.mic.getTracks()[0].enabled = micEnabled({mode: V.talkMode, muted: V.muted, talking: V.talking});
+  const mode = V ? V.talkMode : talkMode(localStorage.talkMode), on = V && V.talking;
+  ['hold', 'open'].forEach(k => { const b = $('#mode_' + k); if (b) b.className = `text-sm rounded-full px-3 py-1 border ${k === mode ? 'bg-sky-600 text-white border-transparent font-semibold' : ''}`; });
+  const t = $('#talkBtn'); if (!t) return;
+  t.classList.toggle('hidden', mode !== 'hold');
+  t.className = `mt-3 w-full rounded-lg py-3 text-sm border select-none touch-none ${mode !== 'hold' ? 'hidden ' : ''}${on ? 'bg-emerald-600 text-white border-transparent font-semibold' : ''}`;
+  t.textContent = on ? '🎙️ Listening… let go to send' : '🎙️ Hold this button or Space to talk';
+}
+function holdSet(src, on) { if (!V) return; V.held[src] = on; V.talking = V.held.ptr || V.held.key; applyMic(); }
+function setTalkMode(k) {
+  localStorage.talkMode = k;
+  if (V) { V.talkMode = k; V.held = {ptr: false, key: false}; V.talking = false; }
+  applyMic();
+}
+function bindTalk() {
+  if (prevOn) unbindTalk(prevOn);
+  const tag = e => e.target && e.target.tagName;
+  V.on = {
+    keydown: e => {
+      if (keyStartsTalk({key: e.key, repeat: e.repeat, tag: tag(e), mode: V.talkMode, editable: !!(e.target && e.target.isContentEditable), talkBtn: !!(e.target && e.target.id === 'talkBtn')})) { e.preventDefault(); holdSet('key', true); }
+      else if (V.held.key && e.key === ' ') e.preventDefault();
+    },
+    keyup: e => { if (V.held.key && keyEndsTalk({key: e.key, mode: V.talkMode})) { e.preventDefault(); holdSet('key', false); } },
+    blur: () => { V.held = {ptr: false, key: false}; V.talking = false; applyMic(); },
+    hide: () => { if (document.hidden) V.on.blur(); },
+    menu: e => e.preventDefault()};
+  document.addEventListener('keydown', V.on.keydown); document.addEventListener('keyup', V.on.keyup); window.addEventListener('blur', V.on.blur);
+  document.addEventListener('visibilitychange', V.on.hide);
+  // The idle status line says "just speak"; in hold mode it must say how.
+  const vs = $('#vstate');
+  // Any textContent write queues a new record, the same string included: write only on a change, or the observer feeds itself forever.
+  const HOLD_IDLE = 'Your turn – hold the button or Space';
+  if (vs) { V.on.obs = new MutationObserver(() => { if (V && V.talkMode === 'hold' && vs.textContent.startsWith('Your turn') && vs.textContent !== HOLD_IDLE) vs.textContent = HOLD_IDLE; });
+    V.on.obs.observe(vs, {childList: true, characterData: true, subtree: true}); }
+  prevOn = V.on;
+  const t = $('#talkBtn'); if (!t) return; V.on.btn = t;
+  t.addEventListener('contextmenu', V.on.menu);
+  V.on.down = e => { e.preventDefault(); try { t.setPointerCapture(e.pointerId); } catch (x) {} holdSet('ptr', true); };
+  V.on.up = () => holdSet('ptr', false);
+  t.addEventListener('pointerdown', V.on.down);
+  ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(n => t.addEventListener(n, V.on.up));
+}
+let prevOn = null;
+function unbindTalk(on) {
+  on = on || (V && V.on); if (!on) return;
+  document.removeEventListener('keydown', on.keydown); document.removeEventListener('keyup', on.keyup); window.removeEventListener('blur', on.blur);
+  document.removeEventListener('visibilitychange', on.hide); if (on.obs) on.obs.disconnect();
+  const t = on.btn; if (t) { t.removeEventListener('pointerdown', on.down); t.removeEventListener('contextmenu', on.menu); ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(n => t.removeEventListener(n, on.up)); }
+  if (prevOn === on) prevOn = null;
+}
+async function stopVoice() {
+  if (!V) return; clearInterval(V.saver); unbindTalk();
+  const face = V.face;
   try { V.mic.getTracks().forEach(t => t.stop()); V.pc.close(); } catch (e) {}
   V = null;
+  if (face) await stopFace(face);
 }
 async function saveTranscript(sid) {
-  const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms}) => ({role, text, ts, latency_ms}));
+  const tr = T.filter(t => t.role !== 'system' && t.text).map(({role, text, ts, latency_ms, interrupted}) => ({role, text, ts, latency_ms, ...(interrupted ? {interrupted: true} : {})}));
   await api(`/api/session/${sid}/transcript`, {method: 'PUT', body: JSON.stringify({transcript: tr})});
 }
 function askOpinion(sid) {
@@ -357,7 +455,7 @@ function askOpinion(sid) {
     <label class="block text-sm font-medium mt-4">Your diagnosis</label>
     <input id="opDx" class="w-full border rounded-lg px-3 py-2 mt-1" placeholder="e.g. what you think it really is">
     <div class="flex gap-2 mt-5"><button type="button" class="border rounded-lg px-4 py-2" onclick="$('#opModal').remove()">Back to patient</button>
-      <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit & get feedback</button></div></form>`;
+      <button class="flex-1 bg-emerald-600 text-white rounded-lg py-2 font-semibold">Submit opinion</button></div></form>`;
   document.body.appendChild(m);
 }
 function submitOpinion(sid) {
@@ -365,23 +463,80 @@ function submitOpinion(sid) {
   $('#opModal').remove(); endSession(sid, op);
 }
 async function endSession(sid, opinion) {
-  if (V) { await saveTranscript(sid); stopVoice(); }
+  if (V) { await saveTranscript(sid); await stopVoice(); }
+  sessionStorage['op_' + sid] = JSON.stringify(opinion || {});
+  // Own route, so a reload on the reflection screen comes back to it and never reopens the talk.
+  location.hash = `#/reflect/${sid}`;
+}
+
+/* ---------------- Reflection (before the feedback) ---------------- */
+let R = null; // reflection state: sid, opinion, questions, answers
+const stored = (k, d) => { try { return JSON.parse(sessionStorage[k] || 'null') || d; } catch (e) { return d; } };
+async function viewReflectRoute(sid) {
+  const [s, cases] = await Promise.all([api(`/api/session/${sid}`).catch(() => null), api('/api/cases')]);
+  if (s && s.feedback) { location.hash = `#/feedback/${sid}`; return; }
+  window.ROOM_CASE = cases.find(x => x.id === (s && s.case_id)) || window.ROOM_CASE || {};
+  viewReflect(sid, stored('op_' + sid, {}));
+}
+function viewReflect(sid, opinion) {
+  const qs = reflectQuestions(!!(window.ROOM_CASE && ROOM_CASE.referral));
+  R = {sid, opinion: opinion || {}, questions: qs, answers: (R && R.sid === sid) ? R.answers : stored('rf_' + sid, {})};
+  $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(`<form onsubmit="event.preventDefault();submitReflection(true)">
+    <div class="text-xl font-bold">Before your feedback</div>
+    <div class="text-sm text-slate-500 mt-1">One optional question. Answer in your own words and the examiner compares your view with what happened, or skip it.</div>
+    ${qs.map(q => `<label class="block text-sm font-medium mt-5" for="rq_${q.id}">${esc(q.question)} <span class="text-xs font-normal text-slate-500">(optional)</span></label>
+      <textarea id="rq_${q.id}" rows="3" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;sessionStorage['rf_'+R.sid]=JSON.stringify(R.answers)">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
+    <div class="flex items-center gap-3 mt-5"><span class="flex-1"></span>
+      <button type="button" id="rSkip" class="border rounded-lg px-4 py-2 text-sm" onclick="submitReflection(false)">Skip to feedback</button>
+      <button id="rGo" class="bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold">Show feedback</button></div></form>`)}</div>`;
+  $('#rq_' + qs[0].id).focus();
+}
+// withAnswer false is the skip path: nothing is sent. A blank answer with "Show feedback" behaves the same.
+async function submitReflection(withAnswer = true) {
+  if (!R) return;
+  const {sid} = R, reflection = withAnswer ? buildReflection(R.questions, R.answers) : [];
   $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
-  await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(opinion || {})});
+  try {
+    await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(reflection.length ? {...R.opinion, reflection} : {...R.opinion})});
+  } catch (e) {
+    $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card((reflection.length ? reflectCard(reflection, `The feedback could not load: ${e.message}`) : `<div class="text-sm text-rose-600">${esc(`The feedback could not load: ${e.message}`)}</div>`) +
+      `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection(${withAnswer})">Try again</button>`)}</div>`;
+    return;
+  }
+  R = null; delete sessionStorage['op_' + sid]; delete sessionStorage['rf_' + sid];
   location.hash = `#/feedback/${sid}`;
+}
+// The student's own words always show; the examiner's comparison is added when it exists.
+function reflectCard(items, error) {
+  if (!items || !items.length) return '';
+  const edge = {correct: 'border-emerald-400', partly: 'border-amber-400', not_quite: 'border-rose-400'};
+  return `<div class="font-semibold mb-1">Your reflection vs what happened</div>${items.map(it => `<div class="py-2 border-b last:border-0">
+      <div class="text-xs text-slate-500">${esc(it.question)}</div>
+      <div class="text-sm mt-0.5">You wrote: “${esc(it.answer)}”</div>
+      ${it.comparison ? `<div class="text-sm text-slate-600 mt-1 rf-edge border-l-4 ${edge[it.verdict] || 'border-sky-400'} pl-3">${esc(it.comparison)}</div>` : ''}</div>`).join('')}
+    ${error ? `<div class="text-sm text-rose-600 mt-2">${esc(error)}</div>` : ''}`;
+}
+function reflectError(rf) {
+  if (!rf) return '';
+  if (rf.error || !(rf.items || []).some(it => it.comparison)) return 'The examiner could not compare your reflection this time. Your answers are saved.';
+  return '';
 }
 
 /* ---------------- Feedback ---------------- */
 async function viewFeedback(sid) {
   const s = await api(`/api/session/${sid}`);
-  const f = s.feedback; if (!f) { $('#view').innerHTML = card('No feedback yet.'); return; }
+  const f = s.feedback;
+  if (!f) { $('#view').innerHTML = s.reflection ? card(reflectCard(s.reflection, 'No feedback yet. Your answers are saved.')) : card('No feedback yet.'); return; }
+  const rf = f.reflection || (s.reflection ? {items: s.reflection} : null);
+  const reflectBlock = rf ? card(reflectCard(rf.items, reflectError(rf)), 'mt-5') : '';
   const names = {open_questions: 'Open questions', empathy: 'Empathy', structure: 'Structure', lay_language: 'Lay language', summarising: 'Summarising', ice: 'Ideas/Concerns/Expectations', adapted_communication: 'Adapted communication', de_escalation: 'De-escalation',
     setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
-      <span>${x.elicited ? '✅' : (x.critical ? '❌' : '⚪')}</span>
-      <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
+      <span>${x.elicited ? '✅' : x.door ? '🚪' : (x.critical ? '❌' : '⚪')}</span>
+      <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(factDetail(x) || factTitle(x))}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
+      ${x.door ? '<div class="text-xs text-slate-500">The patient raised this at the door. It does not count as found.</div>' : ''}
       ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
-  const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
+  const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${esc(k.replaceAll('_', ' '))}:</span> ${esc(v)}</div>`).join('');
   const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
   const avatar = (await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑';
   const todo = [...(f.missed_red_flags || []).slice(0, 2).map(x => `<li class="text-rose-600">${esc(x)}</li>`), ...(f.improvements || []).slice(0, 2).map(x => `<li>${esc(x)}</li>`)].join('');
@@ -400,11 +555,13 @@ async function viewFeedback(sid) {
         <div class="text-sm text-slate-500">key facts found</div><div class="mt-1">${levelBadge(f.difficulty)}</div></div>
       <div class="flex-1 min-w-[260px]">${f.patient_voice ? `<div class="flex gap-3"><div class="text-4xl">${avatar}</div><div><p class="italic text-lg">“${esc(f.patient_voice)}”</p>
         <button class="mt-2 text-sm bg-sky-600 text-white rounded-lg px-3 py-1" onclick="playPV('${sid}', this)">▶ Hear it from the patient</button></div></div>` : `<p>${esc(f.summary)}</p>`}</div></div>`)}
+    ${reflectBlock}
     <div class="grid md:grid-cols-2 gap-5 mt-5">
-      ${card(`<div class="font-semibold mb-2">Do better next time</div><ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>
+      ${card(`<div class="font-semibold mb-2">Do better next time</div>${todo ? `<ul class="list-disc ml-5 text-sm space-y-1">${todo}</ul>` : '<div class="text-sm text-slate-500">Nothing open from this interview.</div>'}
         <div class="mt-4 p-3 bg-emerald-50 rounded-lg text-sm">🤖 Your coach already booked practice for this. <a class="text-sky-700 underline" href="#/plan">See plan</a></div>`)}
       ${card(`<div class="font-semibold mb-3">Communication</div>${Object.entries(f.skills).map(([k, v]) => `<div class="mb-2" title="${esc((f.skill_comments || {})[k] || '')}"><div class="flex justify-between text-sm"><span>${names[k] || k}</span><span>${v}/5</span></div>${bar(v)}</div>`).join('')}`)}
     </div>
+    ${debriefCards(f)}
     ${fold('💡 Replay: moments you could have followed up', cueCard(s, f))}
     ${fold('📈 How the patient\'s trust changed', trustCard(f))}
     ${fold('🔒 What the patient was hiding', facts)}
@@ -430,6 +587,31 @@ function cueCard(s, f) {
     return bubble + (cue ? `<div class="ml-4 my-1 text-sm border-l-4 border-amber-400 pl-3"><div class="text-amber-600 font-medium">💡 Missed cue: ${esc(cue.missed)}</div><div class="text-slate-600">Try: “${esc(cue.better)}”</div></div>` : '');
   }).join('');
   return `<div class="space-y-2 max-h-[32rem] overflow-auto pr-1">${rows}</div>`;
+}
+// Built at /end from the saved transcript; a cause that blames the student only appears when the mood history recorded one.
+function debriefCards(f) {
+  const d = f.debrief; if (!d) return '';
+  const icon = {full: '✅', cover: '🔒', door: '🚪', hint: '💡', none: '⚪'};
+  const q = t => `“${esc(t)}”`;
+  const held = (d.held_back || []).map(r => `<div class="flex gap-2 py-3 border-b last:border-0 text-sm">
+      <span>${icon[r.status] || '⚪'}</span>
+      <div class="flex-1"><div><span class="${r.critical ? 'font-medium' : ''}">${esc(r.title || factTitle(r))}</span>${r.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}</div>
+        ${r.title && r.detail ? `<div class="text-xs text-slate-500">${esc(r.detail)}</div>` : ''}
+        <div class="text-xs font-semibold text-slate-500 mt-0.5">${esc(r.label)}</div>
+        ${r.student_before ? `<div class="text-xs text-slate-500 mt-1">You: ${q(r.student_before)}</div>` : ''}
+        ${r.patient_said && r.status !== 'full' ? `<div class="text-xs text-slate-500">${esc(d.name)}: ${q(r.patient_said)}</div>` : ''}
+        ${r.cause ? `<div class="mt-1 ${r.blamed || r.status === 'door' ? 'text-rose-600' : 'text-slate-600'}">${esc(r.cause)}</div>` : ''}
+        ${r.status !== 'full' && r.reason ? `<div class="text-slate-600 mt-1">${esc(r.reason)}</div>` : ''}
+        ${r.try_instead ? `<div class="mt-1 text-emerald-600">${esc(r.try_instead)}</div>` : ''}</div></div>`).join('');
+  const tone = {met: 'text-emerald-600', violated: 'text-rose-600'};
+  const needs = (d.needs || []).map(n => `<div class="flex gap-3 py-2 border-b last:border-0 text-sm">
+      <span class="flex-1">${esc(n.need)}</span><span class="shrink-0 ${tone[n.status] || 'text-slate-500'}">${esc(n.text)}</span></div>`).join('');
+  const rup = (d.ruptures || []).map(l => `<div class="text-sm py-1">${esc(l)}</div>`).join('');
+  const gap = (d.unscored ? `<div class="text-xs text-slate-500 mt-2">The live scorer did not answer for ${esc(d.unscored)} of ${esc(d.turns)} turns. Those turns show no cause.</div>` : '') +
+    (d.grader === false ? '<div class="text-xs text-slate-500 mt-2">The examiner did not answer this time, so these rows come from word matching on the transcript only.</div>' : '');
+  return (held ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} held back, and why</div>${held}${gap}`, 'mt-5') : '') +
+    (needs || rup ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} needed from you</div>${needs}
+      ${rup ? `<div class="font-semibold mt-4 mb-1">When the talk broke down</div>${rup}` : ''}${held ? '' : gap}`, 'mt-5') : '');
 }
 function trustCard(f) {
   const h = f.trust || []; if (!h.length) return '';

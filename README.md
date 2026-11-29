@@ -5,7 +5,7 @@ hackaTUM 2026 · Tracks: **Avelios** (Virtual Interview Patient) + **Reply** (Cr
 Medical students need to practise history-taking, but simulated-patient actors are scarce. Patient Zero gives every student
 a patient to talk to at 11 pm, and a coach agent that decides on its own what they should practise next.
 
-Three areas, two patients each. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor
+Three areas, eight patients: two each in orthopaedics and dermatology, four in internal medicine. Three of them are **second-opinion** cases: the patient arrives with a referral letter from another doctor
 who already made a diagnosis, sometimes right, sometimes wrong. The student takes the history, then decides: *I agree* or *I disagree, it is X, because...*.
 
 | Area | Patient | Type | Truth |
@@ -16,6 +16,8 @@ who already made a diagnosis, sometimes right, sometimes wrong. The student take
 | Dermatology | Thomas Reiter, 41, forestry worker | Second opinion: erythema migrans, doxycycline | Previous doctor right; no blood test needed |
 | Internal medicine | Gerd Brandl, 58, bus driver | History-taking | Stable angina |
 | Internal medicine | Helga Wimmer, 71, retired | History-taking, Extreme | Atypical heart attack |
+| Internal medicine | Jonas Becker, 27, software tester, autistic | History-taking, Extreme, adapted communication | Suspected Crohn's disease |
+| Internal medicine | Tobias Huber, 34, bakery worker, Down syndrome, with support worker Anna | History-taking, Extreme, adapted communication | Likely hypothyroidism |
 
 | Part | Track | What it does |
 |---|---|---|
@@ -74,3 +76,13 @@ Earlier run on the first patient set (3 patients, ~20 scripted questions each, j
 ## Patient voice (ElevenLabs)
 
 If `ELEVENLABS_API_KEY` is set in `.env`, the live voice runs like this: OpenAI Realtime listens and decides what the patient says (text only), and **ElevenLabs v4 Turbo** speaks it with emotion tags (e.g. `[sighs]`, `[nervous]`), with about 0.3 s until the first audio. Each patient has their own voice (`backend/tts.py`). The in-character feedback uses ElevenLabs v4. Set `VOICE_ENGINE=openai` to switch back to OpenAI's built-in voice.
+
+## Live face (Anam)
+
+If `ANAM_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID` are all set, the voice room shows the patient as a live Anam face that speaks with the ElevenLabs agent voice. Anam talks to the agent itself; the server only mints a short-lived session token (`POST /api/session/{sid}/face`), so no key reaches the browser. The ElevenLabs key must belong to the account that owns the agent.
+
+- `FACE_ENGINE=none` (any value other than `anam`) switches the face off on the server.
+- `ANAM_MAX_SESSION_SECONDS` caps one face session (default 170; the Anam Free plan stops a session at 3 minutes).
+- `?face=0` in the page address (or `localStorage.face = 'off'`) skips the face without a restart.
+- Tobias Huber has no face yet: his support worker Anna needs a second voice, so he uses the voice-only engine. If the face cannot start, the room falls back to the voice engine and says so.
+- OpenAI is still needed for the trust meter and the fallback voice: without `OPENAI_API_KEY` the app stays in text mode and the face is not used. In the face, the trust meter is display only; the patient's openness follows rules in its own prompt.

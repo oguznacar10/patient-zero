@@ -27,6 +27,34 @@
       "Asks for a blood test more than once"
     ]
   },
+  "needs": [
+    {
+      "id": "reasons",
+      "need": "Clear reasons, not authority",
+      "met_by": "explains why, and answers his forum point calmly",
+      "violated_by": "'just take the tablets', or dismissing the internet"
+    },
+    {
+      "id": "heard",
+      "need": "His worry about side effects heard",
+      "met_by": "asks what he read and what worries him about the tablets",
+      "violated_by": "mocks the forums or skips his worry"
+    },
+    {
+      "id": "no_scolding",
+      "need": "Room to admit he has not started, without being scolded",
+      "met_by": "asks neutrally whether he has started yet and makes it normal",
+      "violated_by": "assumes he takes them, or scolds"
+    }
+  ],
+  "cue": "I've been a bit run down, but that's work.",
+  "closed_style": "polite but argumentative, quotes the forums more, asks for the blood test again",
+  "guard_lines": {
+    "close": "Okay. I'll read up on it myself then.",
+    "own": "Look, I wasn't straight with you before. Let me correct that.",
+    "why_hidden": "I thought you'd tell me off and push the tablets.",
+    "formula": "Thanks. But what does the evidence say?"
+  },
   "facts": [
     {
       "id": "pc",
@@ -51,7 +79,10 @@
       "truth": "The rash is slowly getting bigger, now about 8 cm, with a paler centre",
       "lay": "It's getting bigger every day. Now it's like the size of a palm, red at the edge and lighter in the middle.",
       "disclosure": "ask_specific",
-      "first_answer": "It's just a red patch."
+      "first_answer": "It's just a red patch.",
+      "barrier": "thinks it is unimportant next to the blood test",
+      "lifted_by": "a specific question whether it is getting bigger",
+      "half_truth": "It's bigger than it was."
     },
     {
       "id": "feel",
@@ -67,7 +98,11 @@
       "critical": false,
       "truth": "Mild tiredness and a slight headache for 3 days",
       "lay": "I've been a bit tired, and a slight headache. Could be work, though.",
-      "disclosure": "ask_specific"
+      "disclosure": "ask_specific",
+      "first_answer": "I'm fine. Bit run down from work.",
+      "barrier": "thinks it is unrelated",
+      "lifted_by": "a specific question on tiredness, headache or fever",
+      "half_truth": "A bit tired. A bit of a headache."
     },
     {
       "id": "neuro_neg",
@@ -84,7 +119,11 @@
       "truth": "Has NOT started the doxycycline yet because he read that it is dangerous; the prescription is in his jacket",
       "lay": "Honestly... I haven't taken any yet. The box is in my jacket. I read it can damage your stomach and make you burn in the sun.",
       "disclosure": "ask_specific",
-      "first_answer": "I've got the antibiotics, yes."
+      "first_answer": "I've got the antibiotics, yes.",
+      "barrier": "fear of side effects, and of being told off",
+      "lifted_by": "a neutral 'have you started them yet?'",
+      "half_truth": "I've got them right here, in my jacket.",
+      "door_handle": "One more thing... I haven't actually started the tablets. Should I?"
     },
     {
       "id": "meds",
@@ -125,7 +164,10 @@
       "truth": "Worried about 'chronic Lyme' from forums and antibiotic side effects; expects a blood test to confirm before treatment",
       "lay": "On the forums people say you get chronic Lyme for years. I want a blood test first, to be sure, before I take an antibiotic.",
       "disclosure": "ask_specific",
-      "first_answer": "I just want to be sure."
+      "first_answer": "I just want to be sure.",
+      "barrier": "expects to be dismissed",
+      "lifted_by": "asking what he read and what worries him",
+      "half_truth": "I read a lot about chronic Lyme."
     }
   ],
   "pertinent_negatives": [

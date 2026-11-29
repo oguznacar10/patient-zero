@@ -17,16 +17,27 @@ def _conn():
     return c
 
 
-_db = _conn()
-_db.executescript("""
+JSON_FIELDS = ("transcript", "feedback", "reflection")
+
+
+def migrate(db: sqlite3.Connection):
+    """Create the tables and add later columns; rows written before a column existed read back as NULL."""
+    db.executescript("""
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, student TEXT, case_id TEXT, mode TEXT,
   started REAL, ended REAL, transcript TEXT, feedback TEXT);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, student TEXT, ts REAL, kind TEXT, payload TEXT);
 """)
-if "difficulty" not in [r[1] for r in _db.execute("PRAGMA table_info(sessions)")]:
-    _db.execute("ALTER TABLE sessions ADD COLUMN difficulty TEXT DEFAULT 'medium'")
-    _db.commit()
+    cols = [r[1] for r in db.execute("PRAGMA table_info(sessions)")]
+    if "difficulty" not in cols:
+        db.execute("ALTER TABLE sessions ADD COLUMN difficulty TEXT DEFAULT 'medium'")
+    if "reflection" not in cols:
+        db.execute("ALTER TABLE sessions ADD COLUMN reflection TEXT")
+    db.commit()
+
+
+_db = _conn()
+migrate(_db)
 
 
 def new_session(student: str, case_id: str, mode: str, difficulty: str = "medium") -> str:
@@ -46,6 +57,7 @@ def get_session(sid: str) -> dict | None:
         d = dict(r)
         d["transcript"] = json.loads(d["transcript"] or "[]")
         d["feedback"] = json.loads(d["feedback"]) if d["feedback"] else None
+        d["reflection"] = json.loads(d["reflection"]) if d.get("reflection") else None
         return d
 
 
@@ -53,7 +65,7 @@ def update_session(sid: str, **fields):
     sets, vals = [], []
     for k, v in fields.items():
         sets.append(f"{k}=?")
-        vals.append(json.dumps(v) if k in ("transcript", "feedback") else v)
+        vals.append(json.dumps(v) if k in JSON_FIELDS else v)
     with _lock:
         _db.execute(f"UPDATE sessions SET {', '.join(sets)} WHERE id=?", (*vals, sid))
         _db.commit()

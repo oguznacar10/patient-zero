@@ -9,11 +9,11 @@ from pathlib import Path
 import httpx
 from fastapi.responses import Response, StreamingResponse
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import mood, tts, agent, casegen, feedback, llm, store
+from . import mood, tts, agent, casegen, feedback, llm, store, face
 from .patient import LEVELS, get_case, instructions, load_cases, public_case
 
 REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
@@ -21,7 +21,7 @@ VOICE_ENGINE = os.getenv("VOICE_ENGINE") or ("elevenlabs" if os.getenv("ELEVENLA
 EL_TAGS = """
 YOUR VOICE: your words are performed by a voice actor. Start every reply with ONE short emotion or sound tag in square brackets that fits how you feel right now,
 e.g. [nervous], [sighs], [chuckles], [hesitant], [worried], [crying], [relieved], [annoyed], [frustrated], [angry], [shouting], [whispers]. You may add one more tag mid-reply. Never describe tags in words.
-Speak at a natural, normal pace like a real person: short sentences, fillers like "uh", "well", "you know" where they fit."""
+Speak at a natural, normal pace like a real person, in your own speech style, with fillers like "uh", "well", "you know" where they fit."""
 TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -70,7 +70,7 @@ class ProfileIn(BaseModel):
 @app.get("/api/status")
 def status():
     roles = {r: llm.provider(r) for r in llm.ROLE_PREFERENCE}
-    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "voice_engine": VOICE_ENGINE, "realtime_model": REALTIME_MODEL,
+    return {"llm_provider": roles["agent"], "providers": roles, "voice": bool(os.getenv("OPENAI_API_KEY")), "voice_engine": VOICE_ENGINE, "face": face.engine(), "realtime_model": REALTIME_MODEL,
             "bedrock_model": llm.BEDROCK_MODEL if "bedrock" in roles.values() else None}
 
 
@@ -148,6 +148,14 @@ def realtime_token(sid: str):
     return {"client_secret": d.get("value") or d.get("client_secret", {}).get("value"), "model": REALTIME_MODEL, "engine": VOICE_ENGINE}
 
 
+@app.post("/api/session/{sid}/face")
+def face_token(sid: str):
+    """Mint an Anam session token; the face talks to the ElevenLabs agent itself. 409/429/502 make the page use the voice engine."""
+    s = _session(sid)
+    code, body = face.start(sid, get_case(s["case_id"]), s.get("difficulty") or "medium")
+    return JSONResponse(body, status_code=code)
+
+
 _SAY: dict[str, tuple[str, str]] = {}
 
 
@@ -186,19 +194,35 @@ def chat(sid: str, b: ChatIn):
     sys = instructions(c, "text", s.get("difficulty") or "medium") + "\n" + mood.state_text(mood.get(sid))
     t0 = time.time()
     try:
-        reply = llm.chat(sys, msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")).strip()
+        reply = (llm.chat(sys, msgs, max_tokens=250, temperature=0.8, prov=llm.provider("patient")) or "").strip()
+        if not reply:
+            raise llm.EmptyReplyError("model returned no text")
+    except llm.EmptyReplyError:
+        raise HTTPException(502, "The patient did not answer: the model returned no text. Send your question again.")
     except Exception as e:
-        raise HTTPException(502, f"LLM error: {e}")
+        # Fixed text plus the error type only: provider errors can echo keys or URLs.
+        raise HTTPException(502, f"The patient could not answer ({type(e).__name__}). Send your question again.")
     tr.append({"role": "patient", "text": reply, "ts": time.time(), "latency_ms": int((time.time() - t0) * 1000)})
     store.update_session(sid, transcript=tr)
     m = mood_job.result()
     pool.shutdown(wait=False)
-    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"], "mood": {k: m[k] for k in ("trust", "emotion", "delta", "reason")}}
+    return {"reply": reply, "latency_ms": tr[-1]["latency_ms"], "mood": {k: m.get(k) for k in ("trust", "emotion", "delta", "reason", "guard_step", "event")}}
 
 
 class MoodIn(BaseModel):
     text: str
     last_patient: str = ""
+    interrupted: bool = False
+
+
+def _mark_interrupted(sid: str, text: str):
+    """mood.update takes no interrupted flag yet, so the flag is stamped on the history row it just wrote for this text."""
+    st = store.kv_get(f"mood:{sid}", None)
+    # Another turn may have been scored in between, so the row is found by its text, newest first.
+    row = next((h for h in reversed((st or {}).get("history") or []) if h.get("said") == text[:120]), None)
+    if row is not None and not row.get("interrupted"):
+        row["interrupted"] = True
+        store.kv_set(f"mood:{sid}", st)
 
 
 @app.post("/api/session/{sid}/mood")
@@ -206,7 +230,9 @@ def mood_update(sid: str, b: MoodIn):
     """Voice mode: the browser reports each transcribed student turn and injects state_text into the realtime session."""
     s = _session(sid)
     m = mood.update(sid, get_case(s["case_id"]), b.text, b.last_patient)
-    return {k: m[k] for k in ("trust", "emotion", "delta", "reason", "state_text")}
+    if b.interrupted:
+        _mark_interrupted(sid, b.text)
+    return {k: m.get(k) for k in ("trust", "emotion", "delta", "reason", "state_text", "guard_step", "event")}
 
 
 @app.post("/api/session/{sid}/opening")
@@ -225,25 +251,47 @@ def put_transcript(sid: str, b: TranscriptIn):
     return {"ok": True}
 
 
+class ReflectionItem(BaseModel):
+    id: str = ""
+    question: str = ""
+    answer: str = ""
+
+
 class OpinionIn(BaseModel):
     verdict: str | None = None
     diagnosis: str = ""
     reasoning: str = ""
+    reflection: list[ReflectionItem] | None = None
 
 
 @app.post("/api/session/{sid}/end")
 def end_session(sid: str, b: OpinionIn | None = None):
     s = _session(sid)
     c = get_case(s["case_id"])
-    with ThreadPoolExecutor(2) as ex:
+    refl = feedback.clean_reflection([r.model_dump() for r in (b.reflection or [])] if b else [])
+    if refl:
+        store.update_session(sid, reflection=refl)
+    end_mood = mood.get(sid)
+    with ThreadPoolExecutor(3) as ex:
         f1 = ex.submit(feedback.grade, c, s["transcript"])
-        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump() if b else None, s["transcript"])
+        f2 = ex.submit(feedback.grade_opinion, c, b.model_dump(exclude={"reflection"}) if b else None, s["transcript"])
+        f3 = ex.submit(feedback.reflect, c, s["transcript"], refl, end_mood)
         fb, op = f1.result(), f2.result()
+        try:
+            rf = f3.result()
+        except Exception as e:
+            rf = {"items": [dict(it, verdict=None, comparison="") for it in refl], "error": f"reflection check failed: {e}"} if refl else None
     if op:
         fb["second_opinion"] = op
+    if rf:
+        fb["reflection"] = rf
     lat = [t["latency_ms"] for t in s["transcript"] if t.get("latency_ms")]
     fb["difficulty"] = s.get("difficulty") or "medium"
     fb["trust"] = mood.get(sid)["history"]
+    try:
+        feedback.apply_debrief(c, fb, s["transcript"], fb["trust"])
+    except Exception as e:
+        fb["debrief_error"] = f"debrief failed: {e}"
     fb["latency"] = {"turns": len(lat), "median_ms": sorted(lat)[len(lat) // 2] if lat else None, "max_ms": max(lat) if lat else None}
     store.update_session(sid, ended=time.time(), feedback=fb)
     plan = store.kv_get(f"plan:{s['student']}", [])
@@ -274,7 +322,7 @@ def patient_voice(sid: str):
 @app.get("/api/session/{sid}")
 def get_session(sid: str):
     m = mood.get(sid)
-    return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"]}}
+    return _session(sid) | {"mood": {"trust": m["trust"], "emotion": m["emotion"], "guard_step": (m.get("guard") or {}).get("step")}}
 
 
 @app.get("/api/students/{student}/dashboard")

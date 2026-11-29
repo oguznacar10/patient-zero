@@ -12,12 +12,21 @@ OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5")
 ROLE_PREFERENCE = {"patient": "openai", "feedback": "openai", "agent": "bedrock", "casegen": "bedrock"}
 
 
+def override(role: str | None = None) -> str | None:
+    """Explicit provider choice from the environment: per-role first, then LLM_PROVIDER=openrouter for every role."""
+    if role and os.getenv(f"LLM_PROVIDER_{role.upper()}"):
+        return os.getenv(f"LLM_PROVIDER_{role.upper()}")
+    if os.getenv("LLM_PROVIDER") == "openrouter":
+        return "openrouter"
+    return None
+
+
 def provider(role: str | None = None) -> str:
     """Patient realism is best on OpenAI (Avelios key); the autonomous coach runs on Bedrock (Reply)."""
+    o = override(role)
+    if o:
+        return o
     if role:
-        p = os.getenv(f"LLM_PROVIDER_{role.upper()}")
-        if p:
-            return p
         pref = ROLE_PREFERENCE.get(role)
         if pref == "openai" and os.getenv("OPENAI_API_KEY"):
             return "openai"
@@ -67,12 +76,114 @@ def _bedrock():
     return _clients["bedrock"]
 
 
+def _timeout_s() -> float:
+    try:
+        return max(1.0, float(os.getenv("LLM_TIMEOUT_S") or 20))
+    except ValueError:
+        return 20.0
+
+
+def _client_opts() -> dict:
+    """The SDK default is 600 s with 2 retries, which can hold a mood-scoring thread for minutes after its 6 s limit passed."""
+    return {"timeout": _timeout_s(), "max_retries": 1}
+
+
 def _openai(prov: str = "openai"):
     if prov not in _clients:
         from openai import OpenAI
-        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"])
-                          if prov == "openrouter" else OpenAI())
+        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"], **_client_opts())
+                          if prov == "openrouter" else OpenAI(**_client_opts()))
     return _clients[prov]
+
+
+# 404 included: OpenRouter answers 404 when a key's own privacy or guardrail settings block the model, which the other key may
+# allow; a 404 for a wrong model id fails on both keys and is raised from the second call without moving the sticky switch.
+_KEY_STATUS = {401, 402, 403, 404, 429}
+_or_active = {"fallback": False}
+_no_reasoning_field: set[str] = set()
+
+
+class EmptyReplyError(RuntimeError):
+    pass
+
+
+def _is_key_error(e: Exception) -> bool:
+    if getattr(e, "status_code", None) in _KEY_STATUS:
+        return True
+    return isinstance(e, (ConnectionError, TimeoutError)) or any(c.__name__ == "APIConnectionError" for c in type(e).__mro__)
+
+
+def _or_client(fallback: bool):
+    name = "openrouter_fallback" if fallback else "openrouter"
+    if name not in _clients:
+        from openai import OpenAI
+        key = os.environ["OPENROUTER_API_KEY_FALLBACK" if fallback else "OPENROUTER_API_KEY"]
+        _clients[name] = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key, **_client_opts())
+    return _clients[name]
+
+
+def _create(prov: str, **kw):
+    """Chat completion call; on OpenRouter a key-related failure retries once with OPENROUTER_API_KEY_FALLBACK, and the switch is sticky."""
+    if prov != "openrouter":
+        return _openai(prov).chat.completions.create(**kw)
+    if not os.getenv("OPENROUTER_API_KEY_FALLBACK"):
+        return _openai(prov).chat.completions.create(**kw)
+    first = _or_active["fallback"]
+    try:
+        return _or_client(first).chat.completions.create(**kw)
+    except Exception as e:
+        if not _is_key_error(e):
+            raise
+    r = _or_client(not first).chat.completions.create(**kw)
+    _or_active["fallback"] = not first
+    print(f"[llm] OpenRouter key switched to the {'backup' if not first else 'primary'} key after a key error", flush=True)
+    return r
+
+
+def _reasoning_effort() -> str:
+    v = os.getenv("OPENROUTER_REASONING_EFFORT")
+    return "low" if v is None else v.strip()
+
+
+def _reasoning_reserve() -> int:
+    try:
+        return max(0, int(os.getenv("OPENROUTER_REASONING_RESERVE") or 1024))
+    except ValueError:
+        return 1024
+
+
+def _reasoning_refused(e: Exception) -> bool:
+    msg = str(getattr(e, "message", "") or e).lower()
+    return getattr(e, "status_code", None) == 400 and "reasoning" in msg and ("mandatory" in msg or "cannot" in msg)
+
+
+def _or_complete(max_tokens: int | None = None, **kw):
+    """OpenRouter call. Reasoning tokens count against max_tokens on reasoning models, so the effort is set low and a reserve is
+    added on top of the caller's budget; a reply cut at the limit with no text is retried once with double the reserve."""
+    model = kw.get("model", "")
+    effort = "" if model in _no_reasoning_field else _reasoning_effort()
+    reserve = _reasoning_reserve()
+    for attempt in (1, 2):
+        args = dict(kw)
+        if max_tokens is not None:
+            args["max_tokens"] = max_tokens + reserve
+        if effort:
+            args["extra_body"] = {"reasoning": {"effort": effort}}
+        try:
+            r = _create("openrouter", **args)
+        except Exception as e:
+            if not (effort and _reasoning_refused(e)):
+                raise
+            _no_reasoning_field.add(model)
+            effort = ""
+            args.pop("extra_body", None)
+            r = _create("openrouter", **args)
+        choice = r.choices[0]
+        cut = getattr(choice, "finish_reason", None) == "length"
+        if choice.message.content or getattr(choice.message, "tool_calls", None) or not cut:
+            return r
+        reserve *= 2
+    raise EmptyReplyError("model returned no text")
 
 
 def _model(prov: str) -> str:
@@ -92,10 +203,11 @@ def chat(system: str, messages: list[dict], max_tokens: int = 800, temperature: 
         u = r.get("usage", {}); _log_usage("bedrock", BEDROCK_MODEL, u.get("inputTokens", 0), u.get("outputTokens", 0), "chat")
         return "".join(c.get("text", "") for c in r["output"]["message"]["content"])
     if prov in ("openai", "openrouter"):
-        r = _openai(prov).chat.completions.create(
-            model=model or _model(prov), max_completion_tokens=max_tokens, temperature=temperature,
-            messages=[{"role": "system", "content": system}] + messages,
-        )
+        kw = dict(model=model or _model(prov), temperature=temperature, messages=[{"role": "system", "content": system}] + messages)
+        if prov == "openrouter":
+            r = _or_complete(max_tokens=max_tokens, **kw)
+        else:
+            r = _create(prov, max_completion_tokens=max_tokens, **kw)
         if r.usage:
             _log_usage(prov, model or _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "chat")
         return r.choices[0].message.content or ""
@@ -147,7 +259,8 @@ def run_agent(system: str, user: str, tools: dict, max_steps: int = 12, prov: st
                     for n, t in tools.items()]
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for _ in range(max_steps):
-            r = _openai(prov).chat.completions.create(model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
+            kw = dict(model=_model(prov), messages=msgs, tools=oa_tools, temperature=0.3)
+            r = _or_complete(max_tokens=2000, **kw) if prov == "openrouter" else _create(prov, **kw)
             if r.usage:
                 _log_usage(prov, _model(prov), r.usage.prompt_tokens, r.usage.completion_tokens, "agent")
             m = r.choices[0].message
