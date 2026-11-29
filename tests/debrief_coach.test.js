@@ -1,6 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const {coachOn, coachText} = require('../frontend/coach.js');
+const {coachOn, coachText, factTitle, factDetail} = require('../frontend/coach.js');
+
+test('a fact row title is its topic, never an author note', () => {
+  const note = {id: 'sexual', topic: 'sexual_function', truth: "Not asked about; would say he hasn't noticed"};
+  assert.strictEqual(factTitle(note), 'Sexual function');
+  assert.strictEqual(factDetail(note), '');
+  assert.strictEqual(factDetail({truth: 'No bowel movement for 2 days'}), 'No bowel movement for 2 days');
+  assert.strictEqual(factTitle({id: 'red_neg'}), 'Red neg');
+  assert.strictEqual(factTitle({}), 'Finding');
+  assert.strictEqual(factTitle(null), 'Finding');
+});
 
 test('coach flag is read from the query string only when it is 1', () => {
   assert.strictEqual(coachOn('?coach=1'), true);

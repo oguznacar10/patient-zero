@@ -11,4 +11,14 @@ function coachText(m) {
   const step = m.guard_step || 'unknown', ev = m.event ? (EVENT_WORDS[m.event] || String(m.event).replaceAll('_', ' ')) : 'none yet';
   return `Guard: ${step} · Last event: ${ev}`;
 }
-if (typeof module !== 'undefined') module.exports = {coachOn, coachText, EVENT_WORDS};
+// Debrief row titles: the fact's topic; the case truth only when it is a finding and not an author's note.
+const NOTE_RE = /\b(not asked|would say)\b/i;
+function factTitle(x) {
+  const t = String((x && (x.topic || x.id)) || '').replaceAll('_', ' ').replace(/\s+/g, ' ').trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : 'Finding';
+}
+function factDetail(x) {
+  const t = String((x && x.truth) || '').trim();
+  return NOTE_RE.test(t) ? '' : t;
+}
+if (typeof module !== 'undefined') module.exports = {coachOn, coachText, EVENT_WORDS, factTitle, factDetail};

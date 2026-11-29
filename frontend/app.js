@@ -25,7 +25,7 @@ function route() {
   const [, page, arg] = location.hash.split('/');
   if (page !== 'room') stopVoice();
   document.getElementById('opModal')?.remove();
-  ({patients: viewPatients, room: viewRoom, feedback: viewFeedback, plan: viewDashboard}[page] || viewHome)(arg);
+  ({patients: viewPatients, room: viewRoom, reflect: viewReflectRoute, feedback: viewFeedback, plan: viewDashboard}[page] || viewHome)(arg);
 }
 
 /* ---------------- Home: title, difficulty, start ---------------- */
@@ -464,19 +464,28 @@ function submitOpinion(sid) {
 }
 async function endSession(sid, opinion) {
   if (V) { await saveTranscript(sid); await stopVoice(); }
-  viewReflect(sid, opinion);
+  sessionStorage['op_' + sid] = JSON.stringify(opinion || {});
+  // Own route, so a reload on the reflection screen comes back to it and never reopens the talk.
+  location.hash = `#/reflect/${sid}`;
 }
 
 /* ---------------- Reflection (before the feedback) ---------------- */
 let R = null; // reflection state: sid, opinion, questions, answers
+const stored = (k, d) => { try { return JSON.parse(sessionStorage[k] || 'null') || d; } catch (e) { return d; } };
+async function viewReflectRoute(sid) {
+  const [s, cases] = await Promise.all([api(`/api/session/${sid}`).catch(() => null), api('/api/cases')]);
+  if (s && s.feedback) { location.hash = `#/feedback/${sid}`; return; }
+  window.ROOM_CASE = cases.find(x => x.id === (s && s.case_id)) || window.ROOM_CASE || {};
+  viewReflect(sid, stored('op_' + sid, {}));
+}
 function viewReflect(sid, opinion) {
   const qs = reflectQuestions(!!(window.ROOM_CASE && ROOM_CASE.referral));
-  R = {sid, opinion: opinion || {}, questions: qs, answers: (R && R.sid === sid) ? R.answers : {}};
+  R = {sid, opinion: opinion || {}, questions: qs, answers: (R && R.sid === sid) ? R.answers : stored('rf_' + sid, {})};
   $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(`<form onsubmit="event.preventDefault();submitReflection()">
     <div class="text-xl font-bold">Before your feedback</div>
     <div class="text-sm text-slate-500 mt-1">Answer in your own words. The examiner then compares your view with what happened.</div>
     ${qs.map((q, i) => `<label class="block text-sm font-medium mt-5" for="rq_${q.id}">${i + 1}. ${esc(q.question)}</label>
-      <textarea id="rq_${q.id}" rows="2" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;reflectCheck()">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
+      <textarea id="rq_${q.id}" rows="2" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;sessionStorage['rf_'+R.sid]=JSON.stringify(R.answers);reflectCheck()">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
     <div class="flex items-center gap-3 mt-5"><span id="rHint" class="text-xs text-slate-500 flex-1">At least ${REFLECT_MIN_WORDS} words for each answer.</span>
       <button id="rGo" class="bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold disabled:opacity-40" disabled>Show feedback</button></div></form>`)}</div>`;
   reflectCheck();
@@ -497,7 +506,7 @@ async function submitReflection() {
       `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection()">Try again</button>`)}</div>`;
     return;
   }
-  R = null;
+  R = null; delete sessionStorage['op_' + sid]; delete sessionStorage['rf_' + sid];
   location.hash = `#/feedback/${sid}`;
 }
 // The student's own words always show; the examiner's comparison is added when it exists.
@@ -527,10 +536,10 @@ async function viewFeedback(sid) {
     setting: 'S – Setting', perception: 'P – Perception', invitation: 'I – Invitation', knowledge: 'K – Knowledge', emotions: 'E – Emotions', strategy: 'S – Strategy & summary'};
   const facts = f.facts.map(x => `<div class="flex gap-2 py-1.5 border-b last:border-0 text-sm">
       <span>${x.elicited ? '✅' : x.door ? '🚪' : (x.critical ? '❌' : '⚪')}</span>
-      <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(x.truth)}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
+      <div class="flex-1"><span class="${x.critical ? 'font-medium' : ''}">${esc(factDetail(x) || factTitle(x))}</span>${x.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}
       ${x.door ? '<div class="text-xs text-slate-500">The patient raised this at the door. It does not count as found.</div>' : ''}
       ${x.evidence ? `<div class="text-xs text-slate-500">You asked: “${esc(x.evidence)}”</div>` : ''}</div></div>`).join('');
-  const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${k.replaceAll('_', ' ')}:</span> ${esc(v)}</div>`).join('');
+  const hist = Object.entries(f.history || {}).map(([k, v]) => `<div class="text-sm"><span class="text-slate-500">${esc(k.replaceAll('_', ' '))}:</span> ${esc(v)}</div>`).join('');
   const fold = (title, inner) => inner ? `<details class="mt-4 bg-white rounded-2xl shadow-sm border"><summary class="cursor-pointer font-semibold p-5">${title}</summary><div class="px-5 pb-5">${inner}</div></details>` : '';
   const avatar = (await api('/api/cases')).find(x => x.id === s.case_id)?.avatar || '🧑';
   const todo = [...(f.missed_red_flags || []).slice(0, 2).map(x => `<li class="text-rose-600">${esc(x)}</li>`), ...(f.improvements || []).slice(0, 2).map(x => `<li>${esc(x)}</li>`)].join('');
@@ -585,11 +594,12 @@ function cueCard(s, f) {
 // Built at /end from the saved transcript; a cause that blames the student only appears when the mood history recorded one.
 function debriefCards(f) {
   const d = f.debrief; if (!d) return '';
-  const icon = {full: '✅', cover: '🔒', door: '🚪', none: '⚪'};
+  const icon = {full: '✅', cover: '🔒', door: '🚪', hint: '💡', none: '⚪'};
   const q = t => `“${esc(t)}”`;
   const held = (d.held_back || []).map(r => `<div class="flex gap-2 py-3 border-b last:border-0 text-sm">
       <span>${icon[r.status] || '⚪'}</span>
-      <div class="flex-1"><div><span class="${r.critical ? 'font-medium' : ''}">${esc(r.truth)}</span>${r.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}</div>
+      <div class="flex-1"><div><span class="${r.critical ? 'font-medium' : ''}">${esc(r.title || factTitle(r))}</span>${r.critical ? ' <span class="text-xs text-rose-500">critical</span>' : ''}</div>
+        ${r.title && r.detail ? `<div class="text-xs text-slate-500">${esc(r.detail)}</div>` : ''}
         <div class="text-xs font-semibold text-slate-500 mt-0.5">${esc(r.label)}</div>
         ${r.student_before ? `<div class="text-xs text-slate-500 mt-1">You: ${q(r.student_before)}</div>` : ''}
         ${r.patient_said && r.status !== 'full' ? `<div class="text-xs text-slate-500">${esc(d.name)}: ${q(r.patient_said)}</div>` : ''}
@@ -600,7 +610,8 @@ function debriefCards(f) {
   const needs = (d.needs || []).map(n => `<div class="flex gap-3 py-2 border-b last:border-0 text-sm">
       <span class="flex-1">${esc(n.need)}</span><span class="shrink-0 ${tone[n.status] || 'text-slate-500'}">${esc(n.text)}</span></div>`).join('');
   const rup = (d.ruptures || []).map(l => `<div class="text-sm py-1">${esc(l)}</div>`).join('');
-  const gap = d.unscored ? `<div class="text-xs text-slate-500 mt-2">The live scorer did not answer for ${d.unscored} of ${d.turns} turns. Those turns show no cause.</div>` : '';
+  const gap = (d.unscored ? `<div class="text-xs text-slate-500 mt-2">The live scorer did not answer for ${esc(d.unscored)} of ${esc(d.turns)} turns. Those turns show no cause.</div>` : '') +
+    (d.grader === false ? '<div class="text-xs text-slate-500 mt-2">The examiner did not answer this time, so these rows come from word matching on the transcript only.</div>' : '');
   return (held ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} held back, and why</div>${held}${gap}`, 'mt-5') : '') +
     (needs || rup ? card(`<div class="font-semibold mb-1">What ${esc(d.name)} needed from you</div>${needs}
       ${rup ? `<div class="font-semibold mt-4 mb-1">When the talk broke down</div>${rup}` : ''}${held ? '' : gap}`, 'mt-5') : '');
