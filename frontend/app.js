@@ -1,3 +1,5 @@
+// Patients with a portrait photo (the still of their live face); others keep their emoji.
+const PORTRAITS = new Set(['felix_schroeder','gerd_brandl','helga_wimmer','jonas_becker','markus_vogel','monika_seidl','thomas_reiter','ingrid_lechner']);
 const STUDENT = localStorage.vipStudent || 'demo';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -156,7 +158,7 @@ async function viewPatients() {
       ${Object.entries(LEVELS).map(([k, v]) => `<button onclick="setLevel('${k}')" class="text-sm rounded-full px-3 py-1 border ${k === LEVEL ? v[1] + ' border-transparent font-semibold' : 'bg-white'}">${v[0]}</button>`).join('')}
       <span class="text-sm text-slate-500 ml-2">${LEVELS[LEVEL][2]}</span></div>
     <div class="grid md:grid-cols-3 gap-5">${cases.map(c => card(`
-      <div class="text-4xl mb-2">${c.avatar || '🧑'}</div>
+      ${PORTRAITS.has(c.id) ? `<img src="/static/portraits/${c.id}.jpg" alt="" class="w-20 h-20 rounded-full object-cover mb-3 border border-slate-600">` : `<div class="text-4xl mb-2">${c.avatar || '🧑'}</div>`}
       <div class="font-semibold text-lg">${esc(c.name)} <span class="text-slate-400 font-normal">${c.age}</span></div>
       <div class="text-sm text-slate-500">${esc(c.occupation)}</div>
       <div class="text-sm mt-2 line-clamp-2 text-slate-600" title="${esc(c.setting)}">${esc(c.setting)}</div>
