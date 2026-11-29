@@ -481,29 +481,26 @@ async function viewReflectRoute(sid) {
 function viewReflect(sid, opinion) {
   const qs = reflectQuestions(!!(window.ROOM_CASE && ROOM_CASE.referral));
   R = {sid, opinion: opinion || {}, questions: qs, answers: (R && R.sid === sid) ? R.answers : stored('rf_' + sid, {})};
-  $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(`<form onsubmit="event.preventDefault();submitReflection()">
+  $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(`<form onsubmit="event.preventDefault();submitReflection(true)">
     <div class="text-xl font-bold">Before your feedback</div>
-    <div class="text-sm text-slate-500 mt-1">Answer in your own words. The examiner then compares your view with what happened.</div>
-    ${qs.map((q, i) => `<label class="block text-sm font-medium mt-5" for="rq_${q.id}">${i + 1}. ${esc(q.question)}</label>
-      <textarea id="rq_${q.id}" rows="2" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;sessionStorage['rf_'+R.sid]=JSON.stringify(R.answers);reflectCheck()">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
-    <div class="flex items-center gap-3 mt-5"><span id="rHint" class="text-xs text-slate-500 flex-1">At least ${REFLECT_MIN_WORDS} words for each answer.</span>
-      <button id="rGo" class="bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold disabled:opacity-40" disabled>Show feedback</button></div></form>`)}</div>`;
-  reflectCheck();
+    <div class="text-sm text-slate-500 mt-1">One optional question. Answer in your own words and the examiner compares your view with what happened, or skip it.</div>
+    ${qs.map(q => `<label class="block text-sm font-medium mt-5" for="rq_${q.id}">${esc(q.question)} <span class="text-xs font-normal text-slate-500">(optional)</span></label>
+      <textarea id="rq_${q.id}" rows="3" maxlength="1000" class="w-full border rounded-lg px-3 py-2 mt-1 text-sm" oninput="R.answers['${q.id}']=this.value;sessionStorage['rf_'+R.sid]=JSON.stringify(R.answers)">${esc(R.answers[q.id] || '')}</textarea>`).join('')}
+    <div class="flex items-center gap-3 mt-5"><span class="flex-1"></span>
+      <button type="button" id="rSkip" class="border rounded-lg px-4 py-2 text-sm" onclick="submitReflection(false)">Skip to feedback</button>
+      <button id="rGo" class="bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold">Show feedback</button></div></form>`)}</div>`;
   $('#rq_' + qs[0].id).focus();
 }
-function reflectCheck() {
-  const ok = reflectionReady(R.questions, R.answers), b = $('#rGo'); if (b) b.disabled = !ok;
-  const h = $('#rHint'); if (h) h.textContent = ok ? 'Ready.' : `At least ${REFLECT_MIN_WORDS} words for each answer.`;
-}
-async function submitReflection() {
-  if (!R || !reflectionReady(R.questions, R.answers)) return;
-  const {sid} = R, reflection = buildReflection(R.questions, R.answers);
+// withAnswer false is the skip path: nothing is sent. A blank answer with "Show feedback" behaves the same.
+async function submitReflection(withAnswer = true) {
+  if (!R) return;
+  const {sid} = R, reflection = withAnswer ? buildReflection(R.questions, R.answers) : [];
   $('#view').innerHTML = card('<div class="text-center py-10">📝 The examiner is reviewing your interview…</div>');
   try {
-    await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify({...R.opinion, reflection})});
+    await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(reflection.length ? {...R.opinion, reflection} : {...R.opinion})});
   } catch (e) {
     $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(reflectCard(reflection, `The feedback could not load: ${e.message}`) +
-      `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection()">Try again</button>`)}</div>`;
+      `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection(${withAnswer})">Try again</button>`)}</div>`;
     return;
   }
   R = null; delete sessionStorage['op_' + sid]; delete sessionStorage['rf_' + sid];

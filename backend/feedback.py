@@ -94,9 +94,9 @@ def grade_opinion(case: dict, opinion: dict, transcript: list | None = None) -> 
     return out
 
 
-REFLECT = """You are an OSCE examiner. After the interview, the student answered short reflection questions in their own words.
-You get the patient's hidden case record, the examiner diagnosis, how the patient felt at the end, the transcript, and the student's reflection answers (each with an id).
-For each answer, judge the student's own view against what really happened in the transcript and the case record, in 1-2 short sentences addressed to the student ("you").
+REFLECT = """You are an OSCE examiner. After the interview, the student may have answered a short reflection question in their own words: their working diagnosis (or second opinion) and the one finding that decides it.
+You get the patient's hidden case record, the examiner diagnosis, how the patient felt at the end, the transcript, and the student's reflection answer (with an id). Older sessions can carry a few more answers: judge each one the same way.
+For each answer, compare the diagnosis and deciding finding the student names with what really happened. Judge the student's own view against what really happened in the transcript and the case record, in 1-2 short sentences addressed to the student ("you").
 Start with a clear judgement (Correct, Partly correct, or Not quite), then name the concrete evidence (a fact they missed or found, a quote, the patient's trust or emotion).
 Example: "You wished you had asked about numbness. Correct: that was the missed warning sign."
 Never rewrite, rephrase, extend or improve the student's answer, and never write a model answer for them. Judge only.

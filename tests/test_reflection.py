@@ -8,7 +8,7 @@ from backend.patient import load_cases
 
 CASE_ID = "gerd_brandl"
 REFLECTION = [
-    {"id": "diagnosis", "question": "What is your working diagnosis and the one finding that decides it?", "answer": "Reflux, because the pain comes after meals"},
+    {"id": "diagnosis", "question": "What is your working diagnosis, and the one finding that decides it?", "answer": "Reflux, because the pain comes after meals"},
     {"id": "missed_question", "question": "Which question do you wish you had asked?", "answer": "I wish I had asked about weight loss"},
     {"id": "patient_feeling", "question": "How did the patient feel about you at the end, and why?", "answer": "Calm, because I listened to him"},
 ]
@@ -182,3 +182,39 @@ def test_reflection_saved_even_if_grading_crashes(client, monkeypatch):
     with pytest.raises(RuntimeError):
         client.post(f"/api/session/{sid}/end", json={"reflection": REFLECTION})
     assert store.get_session(sid)["reflection"] == REFLECTION
+
+
+# One optional question: no reflection, an empty one, one answer, and the old three-answer payload all work.
+ONE = [REFLECTION[0]]
+
+
+def prompts_text(calls):
+    return "\n".join(system + "\n" + user for system, user in calls).lower()
+
+
+def test_end_without_reflection_prompts_never_mention_reflection(client, monkeypatch):
+    calls = fake_llm(monkeypatch)
+    sid = start(client)
+    for body in ({}, {"reflection": None}, {"reflection": []}, {"reflection": [{"id": "diagnosis", "question": "q", "answer": "   "}]}):
+        calls.clear()
+        fb = client.post(f"/api/session/{sid}/end", json=body).json()
+        assert "reflection" not in fb
+        assert "reflect" not in prompts_text(calls)
+    assert client.get(f"/api/session/{sid}").json()["reflection"] is None
+
+
+def test_end_with_one_answer(client, monkeypatch):
+    fake_llm(monkeypatch)
+    sid = start(client)
+    fb = client.post(f"/api/session/{sid}/end", json={"reflection": ONE}).json()
+    assert [i["id"] for i in fb["reflection"]["items"]] == ["diagnosis"]
+    assert client.get(f"/api/session/{sid}").json()["reflection"] == ONE
+
+
+def test_old_three_answer_payload_with_blank_and_extra_items_is_tolerated(client, monkeypatch):
+    fake_llm(monkeypatch)
+    sid = start(client)
+    old = REFLECTION[:2] + [{"id": "patient_feeling", "question": "q", "answer": ""}, {"id": "x", "question": "q", "answer": "extra"}]
+    r = client.post(f"/api/session/{sid}/end", json={"reflection": old})
+    assert r.status_code == 200
+    assert [i["id"] for i in r.json()["reflection"]["items"]] == ["diagnosis", "missed_question"]

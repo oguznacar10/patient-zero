@@ -1,36 +1,37 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const {REFLECT_MIN_WORDS, reflectQuestions, wordCount, reflectionReady, buildReflection} = require('../frontend/reflection.js');
+const fs = require('node:fs');
+const {reflectQuestions, buildReflection} = require('../frontend/reflection.js');
 
-test('three questions, second-opinion cases ask about the deciding finding', () => {
+test('one question, second-opinion cases ask about the deciding finding', () => {
   const plain = reflectQuestions(false), so = reflectQuestions(true);
-  assert.strictEqual(plain.length, 3);
-  assert.deepStrictEqual(plain.map(q => q.id), so.map(q => q.id));
-  assert.match(plain[0].question, /working diagnosis/);
-  assert.match(so[0].question, /second opinion/);
+  assert.strictEqual(plain.length, 1);
+  assert.strictEqual(so.length, 1);
+  assert.strictEqual(plain[0].question, 'What is your working diagnosis, and the one finding that decides it?');
+  assert.strictEqual(so[0].question, 'Which one finding decides your second opinion, and why?');
 });
 
 test('question text has no em-dash', () => {
   for (const q of [...reflectQuestions(false), ...reflectQuestions(true)]) assert.ok(!q.question.includes(String.fromCharCode(0x2014)));
 });
 
-test('word count ignores extra spaces', () => {
-  assert.strictEqual(wordCount('  a  b\nc '), 3);
-  assert.strictEqual(wordCount(''), 0);
-  assert.strictEqual(wordCount(undefined), 0);
+test('build keeps the question text and the trimmed answer, with no word minimum', () => {
+  const qs = reflectQuestions(false);
+  const r = buildReflection(qs, {diagnosis: '  reflux '});
+  assert.deepStrictEqual(r, [{id: 'diagnosis', question: qs[0].question, answer: 'reflux'}]);
 });
 
-test('ready only when every answer has enough words', () => {
+test('empty, blank or missing answer builds nothing (skip path)', () => {
   const qs = reflectQuestions(false);
-  const few = Array(REFLECT_MIN_WORDS - 1).fill('w').join(' '), enough = Array(REFLECT_MIN_WORDS).fill('w').join(' ');
-  assert.strictEqual(reflectionReady(qs, {}), false);
-  assert.strictEqual(reflectionReady(qs, {diagnosis: enough, missed_question: enough, patient_feeling: few}), false);
-  assert.strictEqual(reflectionReady(qs, {diagnosis: enough, missed_question: enough, patient_feeling: enough}), true);
+  assert.deepStrictEqual(buildReflection(qs, {diagnosis: ' \n '}), []);
+  assert.deepStrictEqual(buildReflection(qs, {}), []);
+  assert.deepStrictEqual(buildReflection(qs, undefined), []);
 });
 
-test('build keeps the question text and the trimmed answer', () => {
-  const qs = reflectQuestions(false);
-  const r = buildReflection(qs, {diagnosis: '  reflux after meals ', missed_question: 'x', patient_feeling: 'y'});
-  assert.deepStrictEqual(r[0], {id: 'diagnosis', question: qs[0].question, answer: 'reflux after meals'});
-  assert.strictEqual(r.length, 3);
+test('screen marks the question optional and offers both actions', () => {
+  const src = fs.readFileSync(__dirname + '/../frontend/app.js', 'utf8');
+  assert.match(src, /\(optional\)/);
+  assert.match(src, />Show feedback</);
+  assert.match(src, />Skip to feedback</);
+  assert.ok(!/reflectionReady|REFLECT_MIN_WORDS/.test(src));
 });
