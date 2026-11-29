@@ -218,8 +218,10 @@ class MoodIn(BaseModel):
 def _mark_interrupted(sid: str, text: str):
     """mood.update takes no interrupted flag yet, so the flag is stamped on the history row it just wrote for this text."""
     st = store.kv_get(f"mood:{sid}", None)
-    if st and st.get("history") and st["history"][-1].get("said") == text[:120]:
-        st["history"][-1]["interrupted"] = True
+    # Another turn may have been scored in between, so the row is found by its text, newest first.
+    row = next((h for h in reversed((st or {}).get("history") or []) if h.get("said") == text[:120]), None)
+    if row is not None and not row.get("interrupted"):
+        row["interrupted"] = True
         store.kv_set(f"mood:{sid}", st)
 
 

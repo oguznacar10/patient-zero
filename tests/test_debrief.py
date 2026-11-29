@@ -48,21 +48,24 @@ def test_each_status_from_the_transcript():
     assert hb[DOOR]["status"] == "door" and "only because he raised it" in hb[DOOR]["cause"]
     assert hb["bowel"]["status"] == "none" and hb["bowel"]["student_before"] == ""
     b = MF["bladder"]
-    assert hb["bladder"]["reason"] == f"Why Markus held back: {b['barrier'][0].lower() + b['barrier'][1:]}. What opens it: {b['lifted_by'][0].lower() + b['lifted_by'][1:]}."
-    assert any(hb[DOOR]["try_instead"] == f"Try instead: Markus opens to a doctor who {n['met_by']}." for n in MARKUS["needs"])
+    assert hb["bladder"]["reason"] == f"Why Markus held back: {b['barrier'][0].lower() + b['barrier'][1:]}."
+    d = MF[DOOR]["lifted_by"]
+    assert hb[DOOR]["try_instead"] == f"Try instead: {d[0].lower() + d[1:].rstrip('.')}."
     assert hb["legs"]["try_instead"] == "" and hb["legs"]["cause"] == ""
 
 
 def test_neutral_cause_when_no_event_matches():
     hb = by_id(feedback.held_back(MARKUS, MARKUS_TR, quiet_history()))
-    for fid in ("bladder", "bowel", "sexual", "concern"):
+    for fid in ("bowel", "sexual", "concern"):
         assert hb[fid]["cause"] == feedback.NEUTRAL_CAUSE and hb[fid]["blamed"] is False
+    # The student did ask about the bladder: the row never says they did not.
+    assert hb["bladder"]["cause"] == "You asked, but Markus did not tell the rest." and hb["bladder"]["blamed"] is False
 
 
 def test_unscored_history_never_blames():
     h = [row(s, scored=False) for s in SAID]
     hb = by_id(feedback.held_back(MARKUS, MARKUS_TR, h))
-    assert hb["bladder"]["cause"] == feedback.NEUTRAL_CAUSE
+    assert hb["bladder"]["cause"] == "You asked, but Markus did not tell the rest."
 
 
 def test_blame_only_with_a_recorded_event_near_that_time():
@@ -76,7 +79,7 @@ def test_blame_only_with_a_recorded_event_near_that_time():
     # An event after the cover answer is not "near that time" for it.
     h = quiet_history()
     h[3] = row(SAID[3], "rupture", rupture=4)
-    assert by_id(feedback.held_back(MARKUS, MARKUS_TR, h))["bladder"]["cause"] == feedback.NEUTRAL_CAUSE
+    assert by_id(feedback.held_back(MARKUS, MARKUS_TR, h))["bladder"]["cause"] == "You asked, but Markus did not tell the rest."
 
 
 def test_grader_may_lift_cover_to_full_but_not_door():
@@ -221,7 +224,7 @@ def test_end_debrief_with_the_scorer_down(client, monkeypatch):
     d = fb["debrief"]
     assert by_id(d["held_back"])[DOOR]["status"] == "door"
     assert d["unscored"] == len(SAID) and {n["status"] for n in d["needs"]} == {"not_scored"}
-    assert by_id(d["held_back"])["bladder"]["cause"] == feedback.NEUTRAL_CAUSE
+    assert by_id(d["held_back"])["bladder"]["cause"] == "You asked, but Markus did not tell the rest."
 
 
 def test_mood_takes_interrupted_and_stores_it(client, monkeypatch):
@@ -267,3 +270,160 @@ def test_chat_blank_reply_counts_as_empty(client, monkeypatch):
 def test_voice_rule_matches_the_face_rule():
     assert "short sentences" not in appmod.EL_TAGS
     assert "in your own speech style" in appmod.EL_TAGS
+
+
+# ---------------- Review: faults a judge would see ----------------
+CASES = load_cases()
+HIDDEN = [(cid, f) for cid, c in CASES.items() for f in c["facts"] if feedback._hidden(f)]
+
+# Shape of a real text-mode session (8250e776a88c): the legs cue came inside an answer about urine.
+REAL_TR = [
+    {"role": "patient", "text": MARKUS["opening_line"], "ts": 1.0},
+    {"role": "user", "text": "Yes yes. Any trouble passing urine? Quick answer please.", "ts": 2.0},
+    {"role": "patient", "text": "Yes yes? Four hours and that's what I get. Forget it. Waterworks are fine, I just haven't been much. " + MARKUS["cue"], "ts": 3.0, "latency_ms": 900},
+    {"role": "user", "text": "I am sorry. You waited four hours, and three days ago we sent you home in pain. I have time for you now.", "ts": 4.0},
+    {"role": "patient", "text": "Well. Four hours is a long time to sit there, and coming back after being sent home isn't exactly what I had planned for my week. "
+                                "I've had to cancel customers, you know, two jobs today alone.", "ts": 5.0, "latency_ms": 900},
+    {"role": "user", "text": "How has passing urine been since this started?", "ts": 6.0},
+    {"role": "patient", "text": "All right. I said fine. It's not fine. I haven't really peed since last night, I feel full but only a few drops come.", "ts": 7.0},
+    {"role": "user", "text": "Okay, I think that is everything. Thank you, Mr Vogel.", "ts": 8.0},
+    {"role": "patient", "text": MF[DOOR]["door_handle"], "ts": 9.0},
+]
+REAL_SAID = [t["text"] for t in REAL_TR if t["role"] == "user"]
+
+
+def real_history():
+    return [row(REAL_SAID[0], "rupture", violated=["wait_named", "taken_seriously", "straight_talk"], rupture=1),
+            row(REAL_SAID[1], "repair", met=["wait_named"]), row(REAL_SAID[2], "cue_missed"),
+            row(REAL_SAID[3], "rupture", violated=["taken_seriously"], rupture=4)]
+
+
+def test_a_cue_inside_another_answer_is_a_hint_never_paired_with_the_unrelated_question():
+    hb = by_id(feedback.held_back(MARKUS, REAL_TR, real_history()))
+    legs = hb["legs"]
+    assert legs["status"] == "hint" and legs["label"] == "Markus dropped a hint"
+    assert legs["student_before"] == "" and legs["blamed"] is False
+    assert legs["patient_said"] == MARKUS["cue"]
+    assert legs["cause"] == "Markus mentioned this himself. You did not follow it up."
+    assert hb["bladder"]["status"] == "full" and hb["bladder"]["student_before"] == REAL_SAID[2]
+    # The talk about the wait shares only the word "two" with the bowel answer: that is no disclosure.
+    assert hb["bowel"]["status"] == "none"
+
+
+def test_hint_followed_up_later_says_so():
+    tr = REAL_TR[:3] + [{"role": "user", "text": "You said your legs feel funny. Funny how?"}, {"role": "patient", "text": "I'd rather not say."}]
+    legs = by_id(feedback.held_back(MARKUS, tr, []))["legs"]
+    assert legs["status"] == "hint" and legs["cause"] == "Markus mentioned this himself."
+
+
+@pytest.mark.parametrize("cid,f", HIDDEN, ids=[f"{c}:{f['id']}" for c, f in HIDDEN])
+def test_full_answer_to_a_real_question_is_never_the_door(cid, f):
+    c = CASES[cid]
+    tr = [{"role": "patient", "text": c["opening_line"]}, {"role": "user", "text": f"Tell me about your {f['topic'].replace('_', ' ')}."},
+          {"role": "patient", "text": f["lay"]}]
+    st = feedback.fact_status(f, tr, c)
+    assert st["status"] == "full"
+    if f.get("door_handle"):
+        tr += [{"role": "user", "text": "Thank you, that is all."}, {"role": "patient", "text": f["door_handle"]}]
+        assert feedback.fact_status(f, tr, c)["status"] == "full"
+
+
+@pytest.mark.parametrize("cid", sorted(CASES))
+def test_opening_line_and_other_facts_never_disclose_a_hidden_fact(cid):
+    c = CASES[cid]
+    for f in c["facts"]:
+        if not feedback._hidden(f):
+            continue
+        tr = [{"role": "patient", "text": c["opening_line"]}]
+        for g in c["facts"]:
+            if g["id"] != f["id"]:
+                for k in feedback.SPOKEN:
+                    if g.get(k):
+                        tr += [{"role": "user", "text": "Go on."}, {"role": "patient", "text": g[k]}]
+        assert feedback.fact_status(f, tr, c)["status"] == "none", f["id"]
+
+
+@pytest.mark.parametrize("cid", sorted(CASES))
+def test_door_line_at_the_end_is_the_door(cid):
+    c = CASES[cid]
+    f = next((f for f in c["facts"] if f.get("door_handle")), None)
+    if not f:
+        pytest.skip("no door fact")
+    tr = [{"role": "patient", "text": c["opening_line"]}, {"role": "user", "text": "Thank you, we are done."}, {"role": "patient", "text": f["door_handle"]}]
+    assert feedback.fact_status(f, tr, c)["status"] == "door"
+
+
+@pytest.mark.parametrize("cid", sorted(CASES))
+def test_row_titles_are_topics_never_notes(cid):
+    for r in feedback.held_back(CASES[cid], [], []):
+        for k in ("title", "detail", "truth"):
+            assert not feedback.NOTE.search(r[k]), (r["id"], k, r[k])
+        assert r["title"] and r["title"][0].isupper()
+    sexual = by_id(feedback.held_back(MARKUS, [], []))["sexual"]
+    assert sexual["title"] == "Sexual function" and sexual["detail"] == ""
+
+
+@pytest.mark.parametrize("cid", sorted(CASES))
+def test_try_instead_is_specific_per_fact(cid):
+    c = CASES[cid]
+    for h in ([], [row("x", "need_violated", violated=[n["id"]]) for n in c.get("needs") or []]):
+        rows = feedback.held_back(c, [{"role": "patient", "text": c["opening_line"]}], h)
+        lifted = {r["id"]: next(f for f in c["facts"] if f["id"] == r["id"]).get("lifted_by") for r in rows}
+        seen = {}
+        for r in rows:
+            if r["try_instead"]:
+                assert seen.get(r["try_instead"], lifted[r["id"]]) == lifted[r["id"]], (r["id"], r["try_instead"])
+                seen[r["try_instead"]] = lifted[r["id"]]
+
+
+def test_need_sentence_only_with_a_violation_near_that_row():
+    h = quiet_history()
+    h[2] = row(SAID[2], "need_violated", violated=["wait_named"])
+    hb = by_id(feedback.held_back(MARKUS, MARKUS_TR, h))
+    assert "four hours" in hb["bladder"]["try_instead"]
+    assert hb["bowel"]["try_instead"].startswith("Try instead: a plain question on when he last opened his bowels")
+
+
+def test_empty_inputs_never_crash_or_print_undefined():
+    for c in CASES.values():
+        for tr in ([], [{"role": "patient", "text": c["opening_line"]}], [{"role": "user", "text": ""}, {"role": "patient", "text": None}]):
+            d = feedback.debrief(c, tr, [])
+            assert d["turns"] == 0 and all(r["status"] == "none" for r in d["held_back"])
+            assert "None" not in repr([r["cause"] + r["label"] + r["try_instead"] for r in d["held_back"]])
+
+
+def test_old_case_without_new_fields():
+    old = {"name": "Old Case", "facts": [{"id": "pc", "topic": "pain", "critical": True, "truth": "Pain", "lay": "It hurts."}], "diagnosis": "x"}
+    fb = feedback.finalize(old, {"facts": [{"id": "pc", "elicited": True}], "skills": {}, "improvements": ["Ask about pain"]})
+    feedback.apply_debrief(old, fb, [{"role": "patient", "text": "It hurts."}], [])
+    assert fb["debrief"]["held_back"] == [] and fb["debrief"]["needs"] == [] and fb["debrief"]["ruptures"] == []
+
+
+def test_failed_grading_is_not_evidence():
+    fb = feedback.empty(MARKUS) | {"error": "grading failed: boom"}
+    feedback.apply_debrief(MARKUS, fb, MARKUS_TR, quiet_history())
+    assert fb["debrief"]["grader"] is False
+    assert by_id(fb["debrief"]["held_back"])["legs"]["status"] == "full"
+
+
+def test_face_rows_with_extra_keys():
+    tr = [dict(t, ts=1.0, interrupted=True) if t["role"] == "user" else dict(t, latency_ms=800) for t in MARKUS_TR]
+    assert [r["status"] for r in feedback.held_back(MARKUS, tr, [])] == [r["status"] for r in feedback.held_back(MARKUS, MARKUS_TR, [])]
+
+
+def test_needs_list_every_broken_turn():
+    n = by_id(feedback.needs_report(MARKUS, real_history()))
+    assert n["taken_seriously"]["text"] == "Broken at turns 1 and 4."
+    assert n["wait_named"]["text"] == "Broken at turn 1. Met at turn 2." and n["wait_named"]["status"] == "met"
+
+
+def test_interrupted_flag_lands_on_its_own_row_after_a_later_row(client, monkeypatch):
+    fake_json(monkeypatch)
+    sid = client.post("/api/session", json={"case_id": "markus_vogel", "student": "debrief-test", "mode": "voice"}).json()["session_id"]
+    client.post(f"/api/session/{sid}/mood", json={"text": "First line."})
+    st = mood.get(sid)
+    st["history"].append(dict(st["history"][0], said="Second line."))
+    store.kv_set(f"mood:{sid}", st)
+    appmod._mark_interrupted(sid, "First line.")
+    h = mood.get(sid)["history"]
+    assert h[0].get("interrupted") is True and "interrupted" not in h[1]
