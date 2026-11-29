@@ -4,6 +4,8 @@
 
 Patient Zero lets medical students practise the patient interview out loud. The student talks to a virtual patient with a live video face and a voice. Each patient holds facts back for a personal reason and opens up when the student meets that patient's need. Some patients bring another doctor's diagnosis, and the student has to judge it. After the talk, the student gets feedback on what the patient held back and why, and a coach books the next practice case.
 
+**Live demo:** https://educators-virgin-nations-lock.trycloudflare.com (runs from our laptop during hackaTUM judging on 29 November 2026, one talk at a time; use Chrome and allow the microphone).
+
 Built at hackaTUM 2026 (27 to 29 November 2026) for the Avelios track "Virtual Interview Patient" and the Reply track "AI on Campus".
 
 ## Why
