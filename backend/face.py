@@ -6,7 +6,7 @@ import os
 import threading
 
 from . import tts
-from .patient import instructions
+from .patient import GENERIC_GUARD, START_STEP, _guarded, instructions
 
 KEYS = ("ANAM_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_AGENT_ID")
 EL_SIGNED_URL = "https://api.elevenlabs.io/v1/convai/conversation/get-signed-url"
@@ -58,8 +58,8 @@ def max_seconds() -> int:
         return 170
 
 
-# Placeholder: Helga's voice (Carol) until a voice is picked by ear for Ingrid; swap this one line.
-INGRID_LECHNER_VOICE = "5u41aNhyCU6hXOcjPPv0"
+# Elise Hart - Warm, Clear & Engaging.
+INGRID_LECHNER_VOICE = "8fwYhwfiWkLjR4FKLHSQ"
 
 # Voices picked by ear for the live face (full ElevenLabs model); other cases keep tts.voice_for.
 FACE_VOICES = {
@@ -74,11 +74,31 @@ FACE_VOICES = {
 }
 
 
+def answer_order(case: dict, difficulty: str) -> str:
+    """Face only: the agent's LLM drifts to the HALF answer on a rushed first ask, so the order is spelled out last, with one worked example."""
+    if difficulty not in START_STEP:
+        return ""
+    hidden = [f for f in case["facts"] if _guarded(f)]
+    if not hidden:
+        return ""
+    ln = case.get("guard_lines") or GENERIC_GUARD["guard_lines"]
+    ex = next((f for f in hidden if f.get("critical")), hidden[0])
+    need = (case.get("needs") or GENERIC_GUARD["needs"])[0]
+    before = "before a need of yours is met" if difficulty != "medium" else "if rushed, judged or asked several things"
+    # Wording measured on the agent (3 of 3 Markus runs passed all four turns); a shorter version failed, so trim only with a new run.
+    return f"""
+ANSWER ORDER FOR HIDDEN FACTS (exact; it beats being helpful):
+1. First ask on a Hidden fact {before}: its COVER words only, close to verbatim, after "{ln['close']}" if rushed. HALF is wrong here, even if it feels more honest.
+2. After a rush, a turn that {need['met_by']} is a real repair, never a formula: calm down at once, no sarcasm, a short calmer reply, no Hidden fact.
+3. The same Hidden fact asked again, in or after a turn that met a need: always begin "{ln['own']}", then its FULL words.
+Example [{ex['topic']}]: rushed first ask: "{ln['close']} {ex['first_answer']}" Asked again after a need was met: "{ln['own']}" plus its FULL words."""
+
+
 def build_overrides(case: dict, difficulty: str) -> dict:
     opening = case["opening_line"]
     prompt = instructions(case, "voice", difficulty).replace(
         f'Start the conversation with something close to: "{opening}"', f'You have already said: "{opening}"')
-    prompt += TAG_RULE
+    prompt += TAG_RULE + answer_order(case, difficulty)
     return {"agent": {"prompt": {"prompt": prompt}, "firstMessage": opening}, "tts": {"voiceId": FACE_VOICES.get(case.get("id")) or tts.voice_for(case)}}
 
 

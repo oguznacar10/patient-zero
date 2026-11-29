@@ -147,6 +147,31 @@ def test_same_disease_second_patient():
     c, gerd = cases["ingrid_lechner"], cases["gerd_brandl"]
     assert c["diagnosis"] == gerd["diagnosis"]
     assert face.avatar_for(c) == "c98240cb-78df-4ddf-a042-000ffa1821e6"
-    assert face.FACE_VOICES["ingrid_lechner"] == face.INGRID_LECHNER_VOICE
+    assert face.FACE_VOICES["ingrid_lechner"] == face.INGRID_LECHNER_VOICE == "8fwYhwfiWkLjR4FKLHSQ"
+    assert face.INGRID_LECHNER_VOICE != face.FACE_VOICES["helga_wimmer"]
     assert {f["id"] for f in gerd["facts"]} <= {f["id"] for f in c["facts"]}
     assert set(gerd["pertinent_negatives"]) <= set(c["pertinent_negatives"])
+
+
+def test_face_answer_order_comes_last_with_case_lines():
+    m = load_cases()["markus_vogel"]
+    p = face.build_overrides(m, "hard")["agent"]["prompt"]["prompt"]
+    block = p[p.index("ANSWER ORDER FOR HIDDEN FACTS"):]
+    assert p.endswith(block) and p.index("YOUR VOICE AND FACE") < p.index("ANSWER ORDER")
+    assert "before a need of yours is met" in block and "COVER words only" in block and "HALF is wrong here" in block
+    assert m["needs"][0]["met_by"] in block and "real repair, never a formula" in block
+    assert 'always begin "All right. I said fine. It\'s not fine."' in block
+    assert 'rushed first ask: "Forget it. My legs are a bit funny."' in block
+    assert "if rushed, judged or asked several things" in face.answer_order(load_cases()["gerd_brandl"], "medium")
+
+
+def test_face_answer_order_off_on_easy_and_text_path_unchanged():
+    from backend.patient import instructions
+    cases = load_cases()
+    for cid in face.AVATARS:
+        c = cases[cid]
+        assert face.answer_order(c, "easy") == ""
+        assert "ANSWER ORDER" not in face.build_overrides(c, "easy")["agent"]["prompt"]["prompt"]
+        for d in ("medium", "hard"):
+            assert "ANSWER ORDER" not in instructions(c, "text", d)
+            assert len(face.answer_order(c, d)) <= 1100, (cid, d)
