@@ -91,7 +91,7 @@ def _client_opts() -> dict:
 def _openai(prov: str = "openai"):
     if prov not in _clients:
         from openai import OpenAI
-        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"], **_client_opts())
+        _clients[prov] = (OpenAI(base_url="https://openrouter.ai/api/v1", api_key=os.environ["OPENROUTER_API_KEY"].strip(), **_client_opts())
                           if prov == "openrouter" else OpenAI(**_client_opts()))
     return _clients[prov]
 
@@ -117,7 +117,7 @@ def _or_client(fallback: bool):
     name = "openrouter_fallback" if fallback else "openrouter"
     if name not in _clients:
         from openai import OpenAI
-        key = os.environ["OPENROUTER_API_KEY_FALLBACK" if fallback else "OPENROUTER_API_KEY"]
+        key = os.environ["OPENROUTER_API_KEY_FALLBACK" if fallback else "OPENROUTER_API_KEY"].strip()  # a secret store can hand the key over with a trailing newline, which breaks the HTTP header
         _clients[name] = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key, **_client_opts())
     return _clients[name]
 
