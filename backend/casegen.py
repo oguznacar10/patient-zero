@@ -106,5 +106,5 @@ def generate(brief: str, author: str = "teacher", difficulty: str = "medium", ar
     c["generated"] = {"by": author, "brief": brief, "difficulty": difficulty, "ts": time.time()}
     out = CASE_DIRS[1]
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{c['id']}.json").write_text(json.dumps(c, indent=2))
+    (out / f"{c['id']}.json").write_text(json.dumps(c, indent=2), encoding="utf-8")
     return c

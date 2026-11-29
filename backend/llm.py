@@ -48,14 +48,14 @@ USAGE_LOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 
 def _log_usage(prov: str, model: str, inp: int, out: int, kind: str):
     os.makedirs(os.path.dirname(USAGE_LOG), exist_ok=True)
-    with open(USAGE_LOG, "a") as f:
+    with open(USAGE_LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": time.time(), "provider": prov, "model": model, "kind": kind, "in": inp, "out": out}) + "\n")
 
 
 def usage_summary() -> dict:
     tot = {}
     if os.path.exists(USAGE_LOG):
-        for line in open(USAGE_LOG):
+        for line in open(USAGE_LOG, encoding="utf-8"):
             r = json.loads(line)
             t = tot.setdefault(f"{r['provider']}:{r['model']}", {"calls": 0, "in": 0, "out": 0})
             t["calls"] += 1; t["in"] += r["in"]; t["out"] += r["out"]

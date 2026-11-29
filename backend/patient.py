@@ -76,7 +76,7 @@ def load_cases() -> dict[str, dict]:
     for d in CASE_DIRS:
         if d.exists():
             for f in sorted(d.glob("*.json")):
-                c = json.loads(f.read_text())
+                c = json.loads(f.read_text(encoding="utf-8"))
                 cases[c["id"]] = c
     return cases
 
