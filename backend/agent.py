@@ -14,7 +14,8 @@ import uuid
 from . import peers, casegen, llm, store
 
 os.environ.setdefault("TZ", "Europe/Berlin")
-time.tzset()
+if hasattr(time, "tzset"):  # not available on Windows
+    time.tzset()
 from .patient import LEVELS, load_cases, public_case
 
 SKILL_NAMES = {"open_questions": "Open questions", "empathy": "Empathy", "structure": "Structure",
