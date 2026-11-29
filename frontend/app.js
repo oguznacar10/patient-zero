@@ -499,7 +499,7 @@ async function submitReflection(withAnswer = true) {
   try {
     await api(`/api/session/${sid}/end`, {method: 'POST', body: JSON.stringify(reflection.length ? {...R.opinion, reflection} : {...R.opinion})});
   } catch (e) {
-    $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card(reflectCard(reflection, `The feedback could not load: ${e.message}`) +
+    $('#view').innerHTML = `<div class="max-w-2xl mx-auto">${card((reflection.length ? reflectCard(reflection, `The feedback could not load: ${e.message}`) : `<div class="text-sm text-rose-600">${esc(`The feedback could not load: ${e.message}`)}</div>`) +
       `<button class="mt-4 bg-emerald-600 text-white rounded-lg px-6 py-2 font-semibold" onclick="submitReflection(${withAnswer})">Try again</button>`)}</div>`;
     return;
   }
